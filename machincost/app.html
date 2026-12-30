@@ -1,0 +1,1751 @@
+<!--
+  MachinCost Pro — v1.1 (Zero-Subscription CNC/VMC Job Costing & GST Billing MVP)
+  Purpose: Single-file mobile-friendly browser application for small precision machining shops in India.
+  Behavior: Runs 100% client-side using localStorage persistence (try/catch guarded), Chart.js summary graph,
+            print-ready quotation/job-card/invoice views, CSV exports (UTF-8 BOM), and full JSON backup/restore.
+  Changelog:
+    - v1.0: Initial 10-module MVP with Pune DEMO dataset and verified calculation engine (11/11 Node.js tests).
+    - v1.1: Added standing speed/motion/keyboard polish per workflow spec:
+            scrollbar-gutter stability (S32), per-device Animations toggle stored in localStorage 'u-motion' (A1),
+            and safe keyboard shortcuts (Esc close modal, Alt+1..9 tab switch, N quick quote when not typing; K1-K3).
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>MachinCost Pro — CNC/VMC Job Costing & Shop Manager</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+html { scrollbar-gutter: stable; }
+html.u-no-motion *, html.u-no-motion *::before, html.u-no-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+  :root {
+    --brand: #0f4c81;
+    --brand-dark: #093256;
+    --accent: #e06d1f;
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .nav-btn.active { color: var(--brand); background: #eff6ff; font-weight: 700; }
+  .nav-btn.active svg { stroke: var(--brand); }
+  .input { width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 11px; font-size: 14px; background: #fff; color: #0f172a; outline: none; transition: border-color .15s, box-shadow .15s; }
+  .input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(15,76,129,.12); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 10px; padding: 9px 14px; font-size: 13.5px; font-weight: 600; cursor: pointer; border: 1px solid transparent; transition: background .15s, transform .08s, opacity .15s; }
+  .btn:active { transform: scale(.98); }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-primary:hover { background: var(--brand-dark); }
+  .btn-accent { background: var(--accent); color: #fff; }
+  .btn-accent:hover { background: #c25b14; }
+  .btn-ghost { background: #fff; color: #334155; border-color: #cbd5e1; }
+  .btn-ghost:hover { background: #f8fafc; }
+  .btn-danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+  .btn-danger:hover { background: #fee2e2; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+  .badge { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .b-blue { background: #eff6ff; color: #1d4ed8; }
+  .b-amber { background: #fffbeb; color: #b45309; }
+  .b-green { background: #f0fdf4; color: #15803d; }
+  .b-red { background: #fef2f2; color: #b91c1c; }
+  .b-slate { background: #f1f5f9; color: #475569; }
+  .b-purple { background: #faf5ff; color: #7e22ce; }
+  .toast-box { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 13px; font-weight: 500; z-index: 80; box-shadow: 0 8px 24px rgba(15,23,42,.25); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; max-width: 92vw; text-align: center; }
+  .toast-box.show { opacity: 1; transform: translateX(-50%) translateY(-4px); }
+  .modal-bg { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 60; display: none; align-items: center; justify-content: center; padding: 16px; }
+  .modal-bg.open { display: flex; }
+  .modal-card { background: #fff; border-radius: 16px; max-width: 720px; width: 100%; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(15,23,42,.3); }
+  .num { font-variant-numeric: tabular-nums; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  @media print {
+    header, #sidebar, #bottomNav, .no-print, #toast, .modal-bg:not(.print-active) { display: none !important; }
+    body { background: #fff !important; }
+    .modal-bg.print-active { position: static !important; display: block !important; background: #fff !important; padding: 0 !important; }
+    .modal-bg.print-active .modal-card { max-width: 100% !important; max-height: none !important; box-shadow: none !important; border: none !important; overflow: visible !important; }
+    .print-only-hide { display: none !important; }
+    main { margin: 0 !important; padding: 0 !important; }
+  }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- Top Header -->
+<header class="sticky top-0 z-40 bg-[#0f4c81] text-white shadow-sm no-print">
+  <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.93 4.93l2.12 2.12m9.9 9.9l2.12 2.12M2 12h3m14 0h3M4.93 19.07l2.12-2.12m9.9-9.9l2.12-2.12"/></svg>
+      </div>
+      <div class="min-w-0">
+        <div class="font-bold text-sm sm:text-base leading-tight truncate">MachinCost Pro</div>
+        <div id="headerShopName" class="text-[11px] text-blue-100 leading-tight truncate">Sahyadri Precision Machining (DEMO)</div>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-100 text-[11px] font-semibold border border-amber-300/30">DEMO DATA</span>
+      <button type="button" onclick="openQuickQuote()" class="btn btn-accent py-1.5 px-3 text-xs">+ Quick Quote</button>
+    </div>
+  </div>
+</header>
+
+<div class="flex-1 max-w-7xl w-full mx-auto flex">
+  <!-- Desktop Sidebar -->
+  <aside id="sidebar" class="hidden lg:flex lg:flex-col w-56 shrink-0 bg-white border-r border-slate-200 p-3 gap-1 sticky top-14 h-[calc(100vh-3.5rem)] overflow-y-auto no-print">
+    <button type="button" data-tab="dashboard" class="nav-btn active flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg> Dashboard
+    </button>
+    <button type="button" data-tab="enquiries" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> Enquiries
+    </button>
+    <button type="button" data-tab="quotations" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h5M8 18h3"/></svg> Quote Calculator
+    </button>
+    <button type="button" data-tab="jobs" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Job Cards
+    </button>
+    <button type="button" data-tab="costing" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg> Job Costing
+    </button>
+    <button type="button" data-tab="invoices" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 2 2 3-2 3 2 2-2 3 2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg> GST Invoices
+    </button>
+    <div class="my-1 border-t border-slate-100"></div>
+    <button type="button" data-tab="customers" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg> Customers
+    </button>
+    <button type="button" data-tab="materials" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg> Materials & Parts
+    </button>
+    <button type="button" data-tab="reports" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Reports & Backup
+    </button>
+    <button type="button" data-tab="settings" class="nav-btn flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm text-slate-600 hover:bg-slate-50 text-left w-full">
+      <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg> Shop Settings
+    </button>
+    <div class="mt-auto pt-3 text-[11px] text-slate-400 px-2">
+      iCodeAI Solutions · Zero-Subscription Edition<br>Saves locally in your browser. Export JSON backup regularly.
+    </div>
+  </aside>
+
+  <!-- Mobile Horizontal Sub-nav for extra tabs -->
+  <main class="flex-1 min-w-0 p-3 sm:p-5 pb-24 lg:pb-8">
+    <div class="lg:hidden flex gap-1.5 overflow-x-auto no-scrollbar pb-2.5 mb-1 no-print">
+      <button type="button" data-tab="enquiries" class="pill-tab px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Enquiries</button>
+      <button type="button" data-tab="costing" class="pill-tab px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Job Costing</button>
+      <button type="button" data-tab="customers" class="pill-tab px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Customers</button>
+      <button type="button" data-tab="materials" class="pill-tab px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Materials</button>
+      <button type="button" data-tab="reports" class="pill-tab px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Reports & Backup</button>
+      <button type="button" data-tab="settings" class="pill-tab px-3 py-1.5 rounded-full text-xs font-semibold bg-white border border-slate-200 text-slate-600 shrink-0">Settings</button>
+    </div>
+
+    <!-- 1. DASHBOARD -->
+    <section id="tab-dashboard" class="tab-panel active space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900">Shop Dashboard</h1>
+          <p class="text-xs sm:text-sm text-slate-500">Live summary of enquiries, jobs, GST billing, and actual job profit (sample DEMO data loaded).</p>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="switchTab('enquiries'); openEnquiryModal()" class="btn btn-ghost text-xs">+ Enquiry</button>
+          <button type="button" onclick="switchTab('invoices'); openInvoiceModal()" class="btn btn-primary text-xs">+ Invoice</button>
+        </div>
+      </div>
+
+      <div id="kpiGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3"></div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-4 lg:col-span-2">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="font-bold text-sm text-slate-800">Estimated vs Actual Cost & Profit (₹)</h2>
+            <span class="text-[11px] text-slate-400">Active & Completed Jobs</span>
+          </div>
+          <div class="relative h-64 sm:h-72 w-full">
+            <canvas id="profitChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-4 flex flex-col">
+          <h2 class="font-bold text-sm text-slate-800 mb-3">Attention Needed</h2>
+          <div id="alertsList" class="space-y-2 text-sm flex-1"></div>
+        </div>
+      </div>
+
+      <div class="card p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-bold text-sm text-slate-800">Recent Job Cards</h2>
+          <button type="button" onclick="switchTab('jobs')" class="text-xs font-semibold text-[#0f4c81] hover:underline">View all →</button>
+        </div>
+        <div id="dashJobs" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- 2. ENQUIRIES -->
+    <section id="tab-enquiries" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold">Customer Enquiries</h1>
+          <p class="text-xs text-slate-500">Track RFQs from WhatsApp, email, or IndiaMART and convert to quotations in 1 tap.</p>
+        </div>
+        <button type="button" onclick="openEnquiryModal()" class="btn btn-primary">+ New Enquiry</button>
+      </div>
+      <div class="card p-3 flex flex-wrap gap-2 items-center">
+        <input id="enqSearch" oninput="renderEnquiries()" placeholder="Search part, drawing, customer..." class="input max-w-xs">
+        <select id="enqStatusFilter" onchange="renderEnquiries()" class="input max-w-[160px]">
+          <option value="all">All Statuses</option>
+          <option value="New">New</option>
+          <option value="Quoted">Quoted</option>
+          <option value="Won">Won</option>
+          <option value="Lost">Lost</option>
+        </select>
+      </div>
+      <div id="enqList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- 3. QUOTATION CALCULATOR -->
+    <section id="tab-quotations" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold">Machining Quotation Calculator</h1>
+          <p class="text-xs text-slate-500">Raw material weight, scrap recovery, setup/cycle machining, labour, outside process & GST.</p>
+        </div>
+        <button type="button" onclick="resetQuoteForm()" class="btn btn-ghost text-xs">Clear Form</button>
+      </div>
+
+      <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <div class="xl:col-span-2 space-y-4">
+          <!-- Basic Info -->
+          <div class="card p-4 space-y-3">
+            <h2 class="font-bold text-sm text-slate-800 border-b border-slate-100 pb-2">1. Customer & Component</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="text-xs font-semibold text-slate-600">Customer *</label>
+                <select id="qCustomer" onchange="calcQuoteLive()" class="input mt-1"></select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-600">Part / Job Name *</label>
+                <input id="qPartName" placeholder="e.g. Hydraulic Flange Hub" class="input mt-1" oninput="calcQuoteLive()">
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-600">Drawing / Part No.</label>
+                <input id="qDrawingNo" placeholder="e.g. DWG-2026-408 Rev A" class="input mt-1">
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-xs font-semibold text-slate-600">Batch Qty *</label>
+                  <input id="qQty" type="number" min="1" value="50" oninput="calcQuoteLive()" class="input mt-1 num">
+                </div>
+                <div>
+                  <label class="text-xs font-semibold text-slate-600">GST %</label>
+                  <select id="qGstRate" onchange="calcQuoteLive()" class="input mt-1">
+                    <option value="18" selected>18%</option>
+                    <option value="12">12%</option>
+                    <option value="5">5%</option>
+                    <option value="0">0%</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Raw Material -->
+          <div class="card p-4 space-y-3">
+            <h2 class="font-bold text-sm text-slate-800 border-b border-slate-100 pb-2">2. Raw Material & Scrap Recovery</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="text-xs font-semibold text-slate-600">Material Grade</label>
+                <select id="qMaterial" onchange="onMaterialSelect()" class="input mt-1"></select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-600">Stock Shape</label>
+                <select id="qShape" onchange="toggleShapeInputs(); calcQuoteLive()" class="input mt-1">
+                  <option value="round">Round Bar (Ø × L)</option>
+                  <option value="block">Flat / Block (L × W × T)</option>
+                  <option value="direct">Direct Weight (kg/pc)</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-600">Supply Mode</label>
+                <select id="qMatOwner" onchange="calcQuoteLive()" class="input mt-1">
+                  <option value="with_material">With Material</option>
+                  <option value="job_work">Job Work Only (Customer Mat.)</option>
+                </select>
+              </div>
+            </div>
+            <div id="shapeRoundRow" class="grid grid-cols-3 gap-2">
+              <div><label class="text-[11px] text-slate-500">Outer Dia Ø (mm)</label><input id="qDia" type="number" step="0.1" value="65" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Cut Length L (mm)</label><input id="qLenR" type="number" step="0.1" value="48" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Saw / Kerf (mm)</label><input id="qKerf" type="number" step="0.5" value="4" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+            </div>
+            <div id="shapeBlockRow" class="grid grid-cols-3 gap-2 hidden">
+              <div><label class="text-[11px] text-slate-500">Length L (mm)</label><input id="qLenB" type="number" step="0.1" value="120" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Width W (mm)</label><input id="qWidB" type="number" step="0.1" value="80" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Thick T (mm)</label><input id="qThkB" type="number" step="0.1" value="25" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+            </div>
+            <div id="shapeDirectRow" class="grid grid-cols-2 gap-2 hidden">
+              <div><label class="text-[11px] text-slate-500">Gross Weight / pc (kg)</label><input id="qDirectKg" type="number" step="0.01" value="1.5" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Finished Weight / pc (kg)</label><input id="qDirectFinKg" type="number" step="0.01" value="1.0" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div><label class="text-[11px] text-slate-500">Rate (₹/kg)</label><input id="qMatRate" type="number" step="1" value="95" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Density (g/cm³)</label><input id="qDensity" type="number" step="0.01" value="7.85" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Wastage / Scrap %</label><input id="qScrapPct" type="number" step="1" value="20" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Scrap Credit (₹/kg)</label><input id="qScrapRate" type="number" step="1" value="26" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+            </div>
+          </div>
+
+          <!-- Operations -->
+          <div class="card p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h2 class="font-bold text-sm text-slate-800">3. Machining Operations & Labour</h2>
+              <button type="button" onclick="addQuoteOpRow()" class="btn btn-ghost text-xs py-1 px-2.5">+ Add Operation</button>
+            </div>
+            <div id="qOpsContainer" class="space-y-2"></div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+              <div><label class="text-[11px] text-slate-500">Extra Manual Labour (₹/pc)</label><input id="qExtraLabour" type="number" step="1" value="12" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Tooling / Fixture (₹ total batch)</label><input id="qToolingTotal" type="number" step="10" value="1500" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Packaging & Freight (₹ total)</label><input id="qPackingTotal" type="number" step="10" value="600" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+            </div>
+          </div>
+
+          <!-- Outside Process & Margins -->
+          <div class="card p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+              <h2 class="font-bold text-sm text-slate-800">4. Outside Process & Margins</h2>
+              <button type="button" onclick="addOutsideRow()" class="btn btn-ghost text-xs py-1 px-2.5">+ Add Process</button>
+            </div>
+            <div id="qOutsideContainer" class="space-y-2"></div>
+            <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+              <div><label class="text-[11px] text-slate-500">Rejection Allow. %</label><input id="qRejPct" type="number" step="0.5" value="2" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Shop Overhead %</label><input id="qOverheadPct" type="number" step="1" value="10" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+              <div><label class="text-[11px] text-slate-500">Target Profit %</label><input id="qMarginPct" type="number" step="1" value="22" oninput="calcQuoteLive()" class="input mt-0.5 num"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sticky Live Cost Summary -->
+        <div class="space-y-3">
+          <div class="card p-4 sticky top-[4.5rem] border-[#0f4c81]/30 bg-gradient-to-b from-white to-slate-50">
+            <h2 class="font-bold text-sm text-[#0f4c81] mb-3">Live Cost & Quote Breakdown</h2>
+            <div id="qBreakdown" class="space-y-1.5 text-sm num"></div>
+            <div class="mt-4 space-y-2">
+              <button type="button" onclick="saveQuotation()" class="btn btn-primary w-full">Save Quotation</button>
+              <button type="button" onclick="previewCurrentQuote()" class="btn btn-ghost w-full">Print / Save Quote PDF</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Saved Quotations -->
+      <div class="card p-4">
+        <h2 class="font-bold text-sm text-slate-800 mb-3">Saved Quotations</h2>
+        <div id="savedQuotesList" class="overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- 4. JOB CARDS & PRODUCTION TRACKING -->
+    <section id="tab-jobs" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold">Job Cards & Production Tracking</h1>
+          <p class="text-xs text-slate-500">Track good qty, rework, rejections, machine allocation, and actual hours spent.</p>
+        </div>
+        <button type="button" onclick="openJobModal()" class="btn btn-primary">+ New Job Card</button>
+      </div>
+      <div id="jobsList" class="space-y-3"></div>
+    </section>
+
+    <!-- 5. JOB COSTING (ESTIMATED VS ACTUAL) -->
+    <section id="tab-costing" class="tab-panel space-y-4">
+      <div>
+        <h1 class="text-xl font-bold">Actual vs Estimated Job Costing</h1>
+        <p class="text-xs text-slate-500">Identify cost overruns, rejection losses, and real margin per job before quoting repeat orders.</p>
+      </div>
+      <div id="costingSummary" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      <div class="card p-4 overflow-x-auto">
+        <div id="costingTable"></div>
+      </div>
+    </section>
+
+    <!-- 6. GST INVOICES & PAYMENTS -->
+    <section id="tab-invoices" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold">GST Invoices & Payment Tracking</h1>
+          <p class="text-xs text-slate-500">Auto CGST+SGST vs IGST based on seller vs buyer state code. Track partial & full payments.</p>
+        </div>
+        <button type="button" onclick="openInvoiceModal()" class="btn btn-primary">+ New GST Invoice</button>
+      </div>
+      <div id="invSummary" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+      <div class="card p-4 overflow-x-auto">
+        <div id="invList"></div>
+      </div>
+    </section>
+
+    <!-- 7. CUSTOMERS -->
+    <section id="tab-customers" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold">Customer Directory</h1>
+          <p class="text-xs text-slate-500">2-digit GST State Code automatically switches between CGST+SGST and IGST.</p>
+        </div>
+        <button type="button" onclick="openCustomerModal()" class="btn btn-primary">+ Add Customer</button>
+      </div>
+      <div id="custList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- 8. MATERIALS & COMPONENTS -->
+    <section id="tab-materials" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold">Materials & Machine Rates</h1>
+          <p class="text-xs text-slate-500">Standard densities, ₹/kg raw material rates, scrap recovery, and hourly machine rates.</p>
+        </div>
+        <button type="button" onclick="openMaterialModal()" class="btn btn-primary">+ Add Material</button>
+      </div>
+      <div class="card p-4 overflow-x-auto">
+        <h2 class="font-bold text-sm mb-2">Raw Material Library</h2>
+        <div id="matTable"></div>
+      </div>
+      <div class="card p-4 overflow-x-auto">
+        <h2 class="font-bold text-sm mb-2">Machine Hourly Rates (Editable)</h2>
+        <div id="machineRatesList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+      </div>
+    </section>
+
+    <!-- 9. REPORTS & BACKUP -->
+    <section id="tab-reports" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold">Business Reports & Data Backup</h1>
+          <p class="text-xs text-slate-500">Export CSV (Excel compatible UTF-8 BOM), print reports, or back up/restore all shop data.</p>
+        </div>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="card p-4 space-y-2">
+          <h2 class="font-bold text-sm">Export Reports (CSV for Excel / Tally)</h2>
+          <p class="text-xs text-slate-500">Opens directly in Microsoft Excel and Google Sheets with clean numeric columns.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="exportCsv('quotes')" class="btn btn-ghost text-xs">Quotations CSV</button>
+            <button type="button" onclick="exportCsv('jobs')" class="btn btn-ghost text-xs">Job Costing CSV</button>
+            <button type="button" onclick="exportCsv('invoices')" class="btn btn-ghost text-xs">GST Invoices CSV</button>
+            <button type="button" onclick="exportCsv('customers')" class="btn btn-ghost text-xs">Customers CSV</button>
+          </div>
+        </div>
+        <div class="card p-4 space-y-2">
+          <h2 class="font-bold text-sm">Full JSON Backup & Restore</h2>
+          <p class="text-xs text-slate-500">Download a complete snapshot of your shop data before upgrading or changing devices.</p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button type="button" onclick="downloadBackup()" class="btn btn-primary text-xs">Download Backup (.json)</button>
+            <label class="btn btn-ghost text-xs cursor-pointer">
+              Restore Backup
+              <input id="restoreInput" type="file" accept=".json,application/json" onchange="restoreBackup(event)" class="hidden">
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="card p-4 overflow-x-auto">
+        <h2 class="font-bold text-sm mb-2">GST Tax Summary</h2>
+        <div id="gstReportBox"></div>
+      </div>
+      <div class="card p-4 overflow-x-auto">
+        <h2 class="font-bold text-sm mb-2">Rejection & Rework Summary</h2>
+        <div id="rejReportBox"></div>
+      </div>
+    </section>
+
+    <!-- 10. SETTINGS -->
+    <section id="tab-settings" class="tab-panel space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl font-bold">Shop Profile & Settings</h1>
+          <p class="text-xs text-slate-500">Used on printed PDF Quotations, Job Cards, and GST Tax Invoices.</p>
+        </div>
+        <button type="button" onclick="saveSettings()" class="btn btn-primary">Save Settings</button>
+      </div>
+      <div class="card p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div><label class="text-xs font-semibold text-slate-600">Business Name</label><input id="setBizName" class="input mt-1"></div>
+        <div><label class="text-xs font-semibold text-slate-600">GSTIN</label><input id="setGstin" class="input mt-1"></div>
+        <div><label class="text-xs font-semibold text-slate-600">Seller State Code (e.g. 27 = MH, 29 = KA)</label><input id="setStateCode" maxlength="2" class="input mt-1"></div>
+        <div><label class="text-xs font-semibold text-slate-600">Phone / WhatsApp</label><input id="setPhone" class="input mt-1"></div>
+        <div><label class="text-xs font-semibold text-slate-600">Email</label><input id="setEmail" class="input mt-1"></div>
+        <div><label class="text-xs font-semibold text-slate-600">UPI ID (for Invoice Footer)</label><input id="setUpi" class="input mt-1"></div>
+        <div class="md:col-span-2"><label class="text-xs font-semibold text-slate-600">Address</label><input id="setAddress" class="input mt-1"></div>
+        <div class="md:col-span-2"><label class="text-xs font-semibold text-slate-600">Bank Details (Bank Name, A/c, IFSC)</label><input id="setBank" class="input mt-1"></div>
+      </div>
+      <div class="card p-4 flex flex-wrap items-center justify-between gap-2 border-amber-200 bg-amber-50/50">
+        <div>
+          <div class="font-semibold text-sm text-amber-900">Reset Sample Demo Data</div>
+          <div class="text-xs text-amber-800/80">Restores the default Pune CNC/VMC machine shop dataset. Download a backup first if you entered real data.</div>
+        </div>
+        <button type="button" onclick="confirmResetDemo()" class="btn btn-danger text-xs">Reset to Demo Data</button>
+      </div>
+    
+    <div class="mt-6 pt-5 border-t border-slate-200 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-slate-50 border border-slate-200 rounded-lg p-4">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <div class="text-sm font-semibold text-slate-800">Interface Animations (A1)</div>
+            <div class="text-xs text-slate-500">Per-device preference saved locally (<code>u-motion</code>).</div>
+          </div>
+          <label class="inline-flex items-center cursor-pointer">
+            <input type="checkbox" id="toggleMotion" class="w-4 h-4 accent-teal-700" onchange="setMotionEnabled(this.checked)">
+            <span class="ml-2 text-xs font-medium text-slate-700" id="toggleMotionLabel">On</span>
+          </label>
+        </div>
+      </div>
+      <div class="bg-slate-50 border border-slate-200 rounded-lg p-4">
+        <div class="text-sm font-semibold text-slate-800 mb-1">Keyboard Shortcuts</div>
+        <div class="text-xs text-slate-600 space-y-1">
+          <div><kbd class="px-1.5 py-0.5 bg-white border rounded text-[11px]">Alt+1..9</kbd> Switch main tabs &nbsp;·&nbsp; <kbd class="px-1.5 py-0.5 bg-white border rounded text-[11px]">N</kbd> Quick Quote</div>
+          <div><kbd class="px-1.5 py-0.5 bg-white border rounded text-[11px]">Esc</kbd> Close open modal/preview</div>
+        </div>
+      </div>
+    </div>
+</section>
+  </main>
+</div>
+
+<!-- Mobile Bottom Nav -->
+<nav id="bottomNav" class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 grid grid-cols-5 h-16 no-print">
+  <button type="button" data-tab="dashboard" class="nav-btn active flex flex-col items-center justify-center text-[10.5px] text-slate-500 gap-0.5">
+    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg> Home
+  </button>
+  <button type="button" data-tab="quotations" class="nav-btn flex flex-col items-center justify-center text-[10.5px] text-slate-500 gap-0.5">
+    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h8M8 14h5"/></svg> Quote
+  </button>
+  <button type="button" data-tab="jobs" class="nav-btn flex flex-col items-center justify-center text-[10.5px] text-slate-500 gap-0.5">
+    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg> Jobs
+  </button>
+  <button type="button" data-tab="invoices" class="nav-btn flex flex-col items-center justify-center text-[10.5px] text-slate-500 gap-0.5">
+    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 2 2 3-2 3 2 2-2 3 2V8z"/><path d="M8 13h8"/></svg> Bill
+  </button>
+  <button type="button" data-tab="reports" class="nav-btn flex flex-col items-center justify-center text-[10.5px] text-slate-500 gap-0.5">
+    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg> More
+  </button>
+</nav>
+
+<!-- Reusable Modal -->
+<div id="modalBg" class="modal-bg" onclick="if(event.target===this) closeModal()">
+  <div class="modal-card p-5">
+    <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4 print-only-hide">
+      <h3 id="modalTitle" class="font-bold text-base text-slate-900"></h3>
+      <button type="button" onclick="closeModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500 font-bold">✕</button>
+    </div>
+    <div id="modalBody"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="toast-box"></div>
+
+<script>
+/* ================= PURE CALCULATION ENGINE (Unit-testable in Node.js) ================= */
+function calcMaterialWeightKg(params) {
+  var shape = params.shape || 'round';
+  var density = Number(params.density) || 7.85; // g/cm^3 == kg / 1,000,000 mm^3
+  if (shape === 'direct') {
+    var gross = Math.max(0, Number(params.directKg) || 0);
+    var fin = Math.max(0, Number(params.directFinKg) || gross);
+    return { grossKg: round3(gross), finishedKg: round3(Math.min(fin, gross)), scrapKg: round3(Math.max(0, gross - fin)) };
+  }
+  var volMm3 = 0;
+  if (shape === 'round') {
+    var d = Math.max(0, Number(params.dia) || 0);
+    var l = Math.max(0, Number(params.lenR) || 0) + Math.max(0, Number(params.kerf) || 0);
+    volMm3 = (Math.PI / 4) * d * d * l;
+  } else {
+    var lb = Math.max(0, Number(params.lenB) || 0);
+    var wb = Math.max(0, Number(params.widB) || 0);
+    var tb = Math.max(0, Number(params.thkB) || 0);
+    volMm3 = lb * wb * tb;
+  }
+  var grossKg = (volMm3 * density) / 1000000;
+  var scrapPct = Math.min(95, Math.max(0, Number(params.scrapPct) || 0));
+  var scrapKg = grossKg * (scrapPct / 100);
+  return { grossKg: round3(grossKg), finishedKg: round3(grossKg - scrapKg), scrapKg: round3(scrapKg) };
+}
+
+function calcQuoteCost(q) {
+  var qty = Math.max(1, Math.floor(Number(q.qty) || 1));
+  var w = calcMaterialWeightKg(q);
+  var matRate = Math.max(0, Number(q.matRate) || 0);
+  var scrapRate = Math.max(0, Number(q.scrapRate) || 0);
+  var matGrossCostPc = q.matOwner === 'job_work' ? 0 : w.grossKg * matRate;
+  var scrapCreditPc = q.matOwner === 'job_work' ? 0 : w.scrapKg * scrapRate;
+  var matNetPc = Math.max(0, matGrossCostPc - scrapCreditPc);
+
+  var machPc = 0;
+  var setupTotal = 0;
+  (q.ops || []).forEach(function (op) {
+    var setupMin = Math.max(0, Number(op.setupMin) || 0);
+    var cycleMin = Math.max(0, Number(op.cycleMin) || 0);
+    var machRate = Math.max(0, Number(op.rateHr) || 0);
+    var labRate = Math.max(0, Number(op.labourHr) || 0);
+    var hrRate = machRate + labRate;
+    setupTotal += (setupMin / 60) * hrRate;
+    machPc += (cycleMin / 60) * hrRate;
+  });
+  var setupPc = setupTotal / qty;
+  var extraLabourPc = Math.max(0, Number(q.extraLabour) || 0);
+  var toolingPc = Math.max(0, Number(q.toolingTotal) || 0) / qty;
+  var packingPc = Math.max(0, Number(q.packingTotal) || 0) / qty;
+
+  var outsidePc = 0;
+  (q.outside || []).forEach(function (o) {
+    var rate = Math.max(0, Number(o.rate) || 0);
+    if (o.basis === 'batch') outsidePc += rate / qty;
+    else outsidePc += rate;
+  });
+
+  var baseCostPc = matNetPc + machPc + setupPc + extraLabourPc + toolingPc + packingPc + outsidePc;
+  var rejPct = Math.max(0, Number(q.rejPct) || 0);
+  var rejCostPc = baseCostPc * (rejPct / 100);
+  var ohPct = Math.max(0, Number(q.overheadPct) || 0);
+  var overheadPc = (baseCostPc + rejCostPc) * (ohPct / 100);
+  var totalCostPc = baseCostPc + rejCostPc + overheadPc;
+
+  var marginPct = Math.max(0, Number(q.marginPct) || 0);
+  var profitPc = totalCostPc * (marginPct / 100);
+  var sellingPricePc = totalCostPc + profitPc;
+  var taxableTotal = sellingPricePc * qty;
+  var gstPct = Math.max(0, Number(q.gstRate) || 0);
+  var isIntra = String(q.sellerState || '27') === String(q.buyerState || '27');
+  var gstAmt = taxableTotal * (gstPct / 100);
+  var cgst = isIntra ? gstAmt / 2 : 0;
+  var sgst = isIntra ? gstAmt / 2 : 0;
+  var igst = isIntra ? 0 : gstAmt;
+  var grandTotal = taxableTotal + gstAmt;
+
+  return {
+    qty: qty,
+    weight: w,
+    matGrossCostPc: round2(matGrossCostPc),
+    scrapCreditPc: round2(scrapCreditPc),
+    matNetPc: round2(matNetPc),
+    machPc: round2(machPc),
+    setupPc: round2(setupPc),
+    extraLabourPc: round2(extraLabourPc),
+    toolingPc: round2(toolingPc),
+    packingPc: round2(packingPc),
+    outsidePc: round2(outsidePc),
+    rejCostPc: round2(rejCostPc),
+    overheadPc: round2(overheadPc),
+    totalCostPc: round2(totalCostPc),
+    profitPc: round2(profitPc),
+    sellingPricePc: round2(sellingPricePc),
+    totalCostBatch: round2(totalCostPc * qty),
+    taxableTotal: round2(taxableTotal),
+    profitTotal: round2(profitPc * qty),
+    gstPct: gstPct,
+    isIntra: isIntra,
+    cgst: round2(cgst),
+    sgst: round2(sgst),
+    igst: round2(igst),
+    gstAmt: round2(gstAmt),
+    grandTotal: round2(grandTotal),
+    effectiveMarginPct: sellingPricePc > 0 ? round2((profitPc / sellingPricePc) * 100) : 0
+  };
+}
+
+function calcGstBreakdown(taxable, gstPct, sellerState, buyerState) {
+  var t = Math.max(0, Number(taxable) || 0);
+  var r = Math.max(0, Number(gstPct) || 0);
+  var isIntra = String(sellerState || '27') === String(buyerState || '27');
+  var tax = round2(t * (r / 100));
+  return {
+    isIntra: isIntra,
+    taxable: round2(t),
+    cgst: isIntra ? round2(tax / 2) : 0,
+    sgst: isIntra ? round2(tax - round2(tax / 2)) : 0,
+    igst: isIntra ? 0 : tax,
+    totalTax: tax,
+    grandTotal: round2(t + tax)
+  };
+}
+
+function calcJobVariance(job) {
+  var estCost = Math.max(0, Number(job.estCostTotal) || 0);
+  var revenue = Math.max(0, Number(job.quotedTotal) || 0);
+  var actCost = Math.max(0, Number(job.actMatCost) || 0)
+    + Math.max(0, Number(job.actMachCost) || 0)
+    + Math.max(0, Number(job.actLabourCost) || 0)
+    + Math.max(0, Number(job.actOutsideCost) || 0)
+    + Math.max(0, Number(job.actReworkCost) || 0);
+  var estProfit = revenue - estCost;
+  var actProfit = revenue - actCost;
+  var costVar = actCost - estCost; // positive means overrun
+  var good = Math.max(0, Number(job.goodQty) || 0);
+  var rej = Math.max(0, Number(job.rejectedQty) || 0);
+  var rw = Math.max(0, Number(job.reworkQty) || 0);
+  var produced = good + rej + rw;
+  return {
+    estCost: round2(estCost),
+    actCost: round2(actCost),
+    revenue: round2(revenue),
+    estProfit: round2(estProfit),
+    actProfit: round2(actProfit),
+    costVariance: round2(costVar),
+    overBudget: costVar > 0.01,
+    estMarginPct: revenue > 0 ? round2((estProfit / revenue) * 100) : 0,
+    actMarginPct: revenue > 0 ? round2((actProfit / revenue) * 100) : 0,
+    rejRatePct: produced > 0 ? round2((rej / produced) * 100) : 0
+  };
+}
+
+function round2(n) { return Math.round((Number(n) + 1e-9) * 100) / 100; }
+function round3(n) { return Math.round((Number(n) + 1e-9) * 1000) / 1000; }
+function fmtINR(n) {
+  var v = Number(n) || 0;
+  return '₹' + v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+function fmtINRS(n) {
+  var v = Math.round(Number(n) || 0);
+  return '₹' + v.toLocaleString('en-IN');
+}
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+/* ================= DEFAULT DEMO DATA & STATE ================= */
+var STORE_KEY = 'machincost_pro_v1';
+function defaultData() {
+  return {
+    settings: {
+      bizName: 'Sahyadri Precision Machining Works (DEMO)',
+      gstin: '27AADFS0000A1Z5',
+      stateCode: '27',
+      phone: '+91 98220 00000',
+      email: 'billing@sahyadriprecision-demo.in',
+      upi: 'satheeshg047@okhdfcbank',
+      address: 'Plot J-42, Sector 7, MIDC Bhosari, Pune - 411026, Maharashtra',
+      bank: 'HDFC Bank, Bhosari Branch | A/c: 50200000000000 | IFSC: HDFC0000000'
+    },
+    customers: [
+      { id: 'CUS-1', name: 'Kaveri Hydraulics Pvt Ltd', contact: 'R. Deshmukh', phone: '9822100001', email: 'purchase@kaverihyd-demo.in', gstin: '27AABCK1234M1Z2', stateCode: '27', address: 'T-Block, Bhosari MIDC, Pune 411026', terms: 'Net 30' },
+      { id: 'CUS-2', name: 'Chinchwad Auto Gear LLP', contact: 'S. Kulkarni', phone: '9822100002', email: 'stores@cag-demo.in', gstin: '27AACFC5678L1Z9', stateCode: '27', address: 'Chinchwad Industrial Estate, Pune 411019', terms: 'Net 15' },
+      { id: 'CUS-3', name: 'Talawade Robotics Systems', contact: 'A. Patil', phone: '9822100003', email: 'ops@talawaderob-demo.in', gstin: '27AADCT9012K1Z4', stateCode: '27', address: 'IT Park Rd, Talawade, Pune 411062', terms: 'Net 30' },
+      { id: 'CUS-4', name: 'Apex Precision Components', contact: 'V. Nair', phone: '9845000004', email: 'accounts@apexblr-demo.in', gstin: '29AABCA9876M1Z2', stateCode: '29', address: 'Peenya Phase II, Bengaluru 560058', terms: 'Net 15' }
+    ],
+    materials: [
+      { id: 'MAT-1', name: 'EN8 Medium Carbon Steel', density: 7.85, rateKg: 95, scrapRateKg: 26, hsn: '7214' },
+      { id: 'MAT-2', name: 'MS Mild Steel (IS 2062)', density: 7.85, rateKg: 76, scrapRateKg: 24, hsn: '7214' },
+      { id: 'MAT-3', name: 'EN24 Alloy Steel', density: 7.85, rateKg: 145, scrapRateKg: 30, hsn: '7228' },
+      { id: 'MAT-4', name: 'SS 304 Stainless Steel', density: 8.00, rateKg: 275, scrapRateKg: 95, hsn: '7222' },
+      { id: 'MAT-5', name: 'Aluminium 6061-T6', density: 2.70, rateKg: 310, scrapRateKg: 135, hsn: '7604' },
+      { id: 'MAT-6', name: 'Brass (CZ121)', density: 8.47, rateKg: 620, scrapRateKg: 380, hsn: '7407' }
+    ],
+    machines: [
+      { name: 'CNC Turning (LMW/Ace)', rateHr: 650, labourHr: 120 },
+      { name: 'VMC 3-Axis (BFW/AMS)', rateHr: 950, labourHr: 150 },
+      { name: 'VMC 4-Axis', rateHr: 1350, labourHr: 180 },
+      { name: 'Surface / Cylindrical Grinding', rateHr: 550, labourHr: 120 },
+      { name: 'Wire Cut EDM', rateHr: 800, labourHr: 140 },
+      { name: 'Drilling / Tapping / Deburr', rateHr: 280, labourHr: 100 }
+    ],
+    enquiries: [
+      { id: 'ENQ-001', date: '2026-12-20', customerId: 'CUS-1', partName: 'Hydraulic Manifold Block', drawingNo: 'KH-401-B', qty: 40, dueDate: '2027-01-10', status: 'Quoted', notes: 'Material EN8 with blackodising' },
+      { id: 'ENQ-002', date: '2026-12-22', customerId: 'CUS-2', partName: 'Stepped Drive Shaft', drawingNo: 'CAG-112', qty: 100, dueDate: '2027-01-15', status: 'Won', notes: 'CNC turning + grinding' },
+      { id: 'ENQ-003', date: '2026-12-26', customerId: 'CUS-3', partName: 'Sensor Mount Bracket (Al 6061)', drawingNo: 'TR-88-R1', qty: 25, dueDate: '2027-01-08', status: 'New', notes: 'Clear anodizing required' },
+      { id: 'ENQ-004', date: '2026-12-28', customerId: 'CUS-4', partName: 'SS304 Bush Sleeve', drawingNo: 'APX-550', qty: 60, dueDate: '2027-01-20', status: 'New', notes: 'Inter-state supply to Bengaluru (IGST)' }
+    ],
+    quotations: [
+      {
+        id: 'QT-2026-001', date: '2026-12-20', customerId: 'CUS-1', partName: 'Hydraulic Manifold Block', drawingNo: 'KH-401-B', qty: 40,
+        matName: 'EN8 Medium Carbon Steel', matOwner: 'with_material', costPc: 615.40, pricePc: 750.80, taxableTotal: 30032.00,
+        gstPct: 18, grandTotal: 35437.76, estCostTotal: 24616.00, estProfit: 5416.00, status: 'Converted'
+      },
+      {
+        id: 'QT-2026-002', date: '2026-12-22', customerId: 'CUS-2', partName: 'Stepped Drive Shaft', drawingNo: 'CAG-112', qty: 100,
+        matName: 'EN24 Alloy Steel', matOwner: 'with_material', costPc: 368.00, pricePc: 455.00, taxableTotal: 45500.00,
+        gstPct: 18, grandTotal: 53690.00, estCostTotal: 36800.00, estProfit: 8700.00, status: 'Converted'
+      },
+      {
+        id: 'QT-2026-003', date: '2026-12-27', customerId: 'CUS-4', partName: 'SS304 Bush Sleeve', drawingNo: 'APX-550', qty: 60,
+        matName: 'SS 304 Stainless Steel', matOwner: 'with_material', costPc: 410.00, pricePc: 510.00, taxableTotal: 30600.00,
+        gstPct: 18, grandTotal: 36108.00, estCostTotal: 24600.00, estProfit: 6000.00, status: 'Sent'
+      }
+    ],
+    jobs: [
+      {
+        id: 'JC-2026-001', quoteId: 'QT-2026-001', customerId: 'CUS-1', partName: 'Hydraulic Manifold Block', drawingNo: 'KH-401-B',
+        machine: 'VMC 3-Axis (BFW/AMS)', operator: 'R. Shinde', targetQty: 40, goodQty: 39, reworkQty: 0, rejectedQty: 1,
+        dueDate: '2027-01-05', status: 'Completed', quotedTotal: 30032.00, estCostTotal: 24616.00,
+        actMatCost: 9200, actMachCost: 9850, actLabourCost: 2400, actOutsideCost: 2200, actReworkCost: 650,
+        notes: '1 piece rejected due to deep drill runout; invoiced 40 pcs planned.'
+      },
+      {
+        id: 'JC-2026-002', quoteId: 'QT-2026-002', customerId: 'CUS-2', partName: 'Stepped Drive Shaft', drawingNo: 'CAG-112',
+        machine: 'CNC Turning (LMW/Ace)', operator: 'M. Pawar', targetQty: 100, goodQty: 74, reworkQty: 4, rejectedQty: 2,
+        dueDate: '2027-01-12', status: 'In Progress', quotedTotal: 45500.00, estCostTotal: 36800.00,
+        actMatCost: 16200, actMachCost: 14900, actLabourCost: 4200, actOutsideCost: 3400, actReworkCost: 2100,
+        notes: '4 shafts sent for re-grinding (cost overrun watch).'
+      },
+      {
+        id: 'JC-2026-003', quoteId: '', customerId: 'CUS-3', partName: 'Al 6061 Fixture Plate', drawingNo: 'TR-90',
+        machine: 'VMC 4-Axis', operator: 'S. Jadhav', targetQty: 10, goodQty: 0, reworkQty: 0, rejectedQty: 0,
+        dueDate: '2027-01-18', status: 'Pending', quotedTotal: 24000.00, estCostTotal: 17500.00,
+        actMatCost: 7800, actMachCost: 0, actLabourCost: 0, actOutsideCost: 0, actReworkCost: 0,
+        notes: 'Raw material block cut & issued to floor.'
+      }
+    ],
+    invoices: [
+      {
+        id: 'INV-2026-001', date: '2026-12-23', dueDate: '2027-01-22', customerId: 'CUS-1', jobId: 'JC-2026-001',
+        desc: 'Hydraulic Manifold Block (KH-401-B)', hsn: '8466', qty: 40, rate: 750.80, taxable: 30032.00, gstPct: 18,
+        cgst: 2702.88, sgst: 2702.88, igst: 0, grandTotal: 35437.76, paid: 35437.76,
+        payments: [{ date: '2026-12-26', amount: 35437.76, method: 'NEFT', ref: 'UTR4361009921' }]
+      },
+      {
+        id: 'INV-2026-002', date: '2026-12-27', dueDate: '2027-01-11', customerId: 'CUS-4', jobId: '',
+        desc: 'SS304 Bush Sleeve (Batch 1 - APX-550)', hsn: '7318', qty: 30, rate: 510.00, taxable: 15300.00, gstPct: 18,
+        cgst: 0, sgst: 0, igst: 2754.00, grandTotal: 18054.00, paid: 10000.00,
+        payments: [{ date: '2026-12-28', amount: 10000.00, method: 'UPI', ref: 'UPI6362819904' }]
+      }
+    ]
+  };
+}
+
+var DB = loadDB();
+var profitChartInst = null;
+var quoteOps = [];
+var quoteOutside = [];
+
+function loadDB() {
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && parsed.customers && parsed.jobs && parsed.settings) return parsed;
+    }
+  } catch (e) {}
+  return defaultData();
+}
+function saveDB() {
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(DB)); } catch (e) {}
+}
+
+function toast(msg) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(window._tt);
+  window._tt = setTimeout(function () { el.classList.remove('show'); }, 2800);
+}
+
+function openModal(title, html, isPrint) {
+  document.getElementById('modalTitle').textContent = title;
+  document.getElementById('modalBody').innerHTML = html;
+  var bg = document.getElementById('modalBg');
+  bg.classList.add('open');
+  if (isPrint) bg.classList.add('print-active'); else bg.classList.remove('print-active');
+}
+function closeModal() {
+  var bg = document.getElementById('modalBg');
+  bg.classList.remove('open', 'print-active');
+}
+
+function getCust(id) {
+  return DB.customers.find(function (c) { return c.id === id; }) || { name: 'Unknown', stateCode: DB.settings.stateCode, gstin: '', address: '' };
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(function (p) { p.classList.remove('active'); });
+  var target = document.getElementById('tab-' + name);
+  if (target) target.classList.add('active');
+  document.querySelectorAll('.nav-btn').forEach(function (b) {
+    b.classList.toggle('active', b.getAttribute('data-tab') === name);
+  });
+  document.querySelectorAll('.pill-tab').forEach(function (b) {
+    var on = b.getAttribute('data-tab') === name;
+    b.classList.toggle('bg-[#0f4c81]', on);
+    b.classList.toggle('text-white', on);
+    b.classList.toggle('bg-white', !on);
+    b.classList.toggle('text-slate-600', !on);
+  });
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'enquiries') renderEnquiries();
+  if (name === 'quotations') { populateQuoteDropdowns(); calcQuoteLive(); renderSavedQuotes(); }
+  if (name === 'jobs') renderJobs();
+  if (name === 'costing') renderCosting();
+  if (name === 'invoices') renderInvoices();
+  if (name === 'customers') renderCustomers();
+  if (name === 'materials') renderMaterials();
+  if (name === 'reports') renderReports();
+  if (name === 'settings') renderSettings();
+  window.scrollTo({ top: 0, behavior: 'instant' });
+}
+
+/* ================= 1. DASHBOARD ================= */
+function renderDashboard() {
+  document.getElementById('headerShopName').textContent = DB.settings.bizName;
+  var activeJobs = DB.jobs.filter(function (j) { return j.status !== 'Completed'; }).length;
+  var totalQuoted = DB.quotations.reduce(function (s, q) { return s + (Number(q.taxableTotal) || 0); }, 0);
+  var billed = DB.invoices.reduce(function (s, i) { return s + (Number(i.grandTotal) || 0); }, 0);
+  var collected = DB.invoices.reduce(function (s, i) { return s + (Number(i.paid) || 0); }, 0);
+  var pending = Math.max(0, billed - collected);
+  var actProfitSum = DB.jobs.reduce(function (s, j) { return s + calcJobVariance(j).actProfit; }, 0);
+
+  var kpis = [
+    { label: 'Active Jobs', val: activeJobs + ' / ' + DB.jobs.length, sub: 'On shop floor', col: 'text-[#0f4c81]' },
+    { label: 'Total Quoted', val: fmtINRS(totalQuoted), sub: DB.quotations.length + ' quotes (ex-GST)', col: 'text-slate-900' },
+    { label: 'Invoiced (GST)', val: fmtINRS(billed), sub: DB.invoices.length + ' invoices', col: 'text-slate-900' },
+    { label: 'Collected', val: fmtINRS(collected), sub: 'Verified receipts', col: 'text-emerald-700' },
+    { label: 'Receivables', val: fmtINRS(pending), sub: 'Pending balance', col: pending > 0 ? 'text-amber-700' : 'text-emerald-700' },
+    { label: 'Job Profit*', val: fmtINRS(actProfitSum), sub: 'Est. & active margin', col: actProfitSum >= 0 ? 'text-emerald-700' : 'text-red-700' }
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(function (k) {
+    return '<div class="card p-3.5"><div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wide">' + esc(k.label) + '</div>'
+      + '<div class="text-lg sm:text-xl font-bold mt-1 num ' + k.col + '">' + esc(k.val) + '</div>'
+      + '<div class="text-[11px] text-slate-400 mt-0.5">' + esc(k.sub) + '</div></div>';
+  }).join('');
+
+  // Alerts
+  var alerts = [];
+  DB.jobs.forEach(function (j) {
+    var v = calcJobVariance(j);
+    if (v.overBudget) alerts.push({ type: 'red', text: j.id + ' (' + j.partName + ') is over cost budget by ' + fmtINRS(v.costVariance) + '.' });
+    if (j.rejectedQty > 0) alerts.push({ type: 'amber', text: j.id + ' logged ' + j.rejectedQty + ' rejected & ' + j.reworkQty + ' rework pc(s).' });
+  });
+  DB.invoices.forEach(function (i) {
+    var bal = round2(i.grandTotal - i.paid);
+    if (bal > 0.01) alerts.push({ type: 'blue', text: i.id + ' (' + getCust(i.customerId).name + ') has ' + fmtINRS(bal) + ' balance pending.' });
+  });
+  var newEnq = DB.enquiries.filter(function (e) { return e.status === 'New'; }).length;
+  if (newEnq > 0) alerts.push({ type: 'purple', text: newEnq + ' new customer enquiry(ies) awaiting quotation.' });
+  document.getElementById('alertsList').innerHTML = alerts.length
+    ? alerts.map(function (a) {
+        var cls = a.type === 'red' ? 'bg-red-50 text-red-800 border-red-200' : a.type === 'amber' ? 'bg-amber-50 text-amber-800 border-amber-200' : a.type === 'blue' ? 'bg-blue-50 text-blue-800 border-blue-200' : 'bg-purple-50 text-purple-800 border-purple-200';
+        return '<div class="p-2.5 rounded-xl border text-xs leading-snug ' + cls + '">' + esc(a.text) + '</div>';
+      }).join('')
+    : '<div class="text-xs text-slate-500">All jobs & payments are on track.</div>';
+
+  // Chart.js
+  var labels = DB.jobs.map(function (j) { return j.id; });
+  var estData = DB.jobs.map(function (j) { return calcJobVariance(j).estCost; });
+  var actData = DB.jobs.map(function (j) { return calcJobVariance(j).actCost; });
+  var profData = DB.jobs.map(function (j) { return calcJobVariance(j).actProfit; });
+  var canvas = document.getElementById('profitChart');
+  if (canvas && typeof Chart !== 'undefined') {
+    if (profitChartInst) profitChartInst.destroy();
+    profitChartInst = new Chart(canvas.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          { label: 'Est. Cost (₹)', data: estData, backgroundColor: '#94a3b8', borderRadius: 6 },
+          { label: 'Actual Cost (₹)', data: actData, backgroundColor: '#0f4c81', borderRadius: 6 },
+          { label: 'Actual Profit (₹)', data: profData, backgroundColor: '#16a34a', borderRadius: 6 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: { y: { beginAtZero: true, ticks: { font: { size: 11 } } }, x: { ticks: { font: { size: 11 } } } }
+      }
+    });
+  }
+
+  // Recent Jobs Table
+  document.getElementById('dashJobs').innerHTML = '<table class="w-full text-left text-xs min-w-[540px]"><thead><tr class="text-slate-500 border-b border-slate-100">'
+    + '<th class="py-2 pr-3">Job ID</th><th class="py-2 pr-3">Part / Customer</th><th class="py-2 pr-3">Machine</th><th class="py-2 pr-3">Progress</th><th class="py-2 pr-3 text-right">Act. Profit</th><th class="py-2 text-right">Status</th></tr></thead><tbody>'
+    + DB.jobs.slice(0, 5).map(function (j) {
+        var v = calcJobVariance(j);
+        var badge = j.status === 'Completed' ? 'b-green' : j.status === 'In Progress' ? 'b-amber' : 'b-slate';
+        return '<tr class="border-b border-slate-50 hover:bg-slate-50"><td class="py-2.5 pr-3 font-semibold text-[#0f4c81]">' + esc(j.id) + '</td>'
+          + '<td class="py-2.5 pr-3"><div class="font-medium text-slate-800">' + esc(j.partName) + '</div><div class="text-[11px] text-slate-400">' + esc(getCust(j.customerId).name) + '</div></td>'
+          + '<td class="py-2.5 pr-3 text-slate-600">' + esc(j.machine) + '</td>'
+          + '<td class="py-2.5 pr-3 num">' + j.goodQty + ' / ' + j.targetQty + ' pcs</td>'
+          + '<td class="py-2.5 pr-3 text-right font-semibold num ' + (v.actProfit >= 0 ? 'text-emerald-700' : 'text-red-700') + '">' + fmtINRS(v.actProfit) + '</td>'
+          + '<td class="py-2.5 text-right"><span class="badge ' + badge + '">' + esc(j.status) + '</span></td></tr>';
+      }).join('')
+    + '</tbody></table>';
+}
+
+/* ================= 2. ENQUIRIES ================= */
+function renderEnquiries() {
+  var q = (document.getElementById('enqSearch').value || '').toLowerCase();
+  var sf = document.getElementById('enqStatusFilter').value;
+  var items = DB.enquiries.filter(function (e) {
+    var cName = getCust(e.customerId).name.toLowerCase();
+    var matchQ = !q || e.partName.toLowerCase().includes(q) || (e.drawingNo || '').toLowerCase().includes(q) || cName.includes(q);
+    var matchS = sf === 'all' || e.status === sf;
+    return matchQ && matchS;
+  });
+  document.getElementById('enqList').innerHTML = items.length ? items.map(function (e) {
+    var bc = e.status === 'Won' ? 'b-green' : e.status === 'Quoted' ? 'b-blue' : e.status === 'Lost' ? 'b-red' : 'b-purple';
+    return '<div class="card p-4 flex flex-col gap-2">'
+      + '<div class="flex items-start justify-between gap-2"><div><div class="text-xs font-semibold text-slate-400">' + esc(e.id) + ' · ' + esc(e.date) + '</div><div class="font-bold text-slate-900">' + esc(e.partName) + '</div><div class="text-xs text-slate-600">' + esc(getCust(e.customerId).name) + ' · Dwg: ' + esc(e.drawingNo || '-') + '</div></div>'
+      + '<span class="badge ' + bc + '">' + esc(e.status) + '</span></div>'
+      + '<div class="text-xs text-slate-600">Qty: <b class="num">' + e.qty + '</b> pcs · Due: <b>' + esc(e.dueDate || '-') + '</b></div>'
+      + (e.notes ? '<div class="text-xs text-slate-500 bg-slate-50 p-2 rounded-lg">' + esc(e.notes) + '</div>' : '')
+      + '<div class="flex flex-wrap gap-2 pt-1 mt-auto">'
+      + '<button type="button" onclick="enquiryToQuote(\'' + esc(e.id) + '\')" class="btn btn-primary text-xs py-1.5 px-3">Quote This →</button>'
+      + '<button type="button" onclick="openEnquiryModal(\'' + esc(e.id) + '\')" class="btn btn-ghost text-xs py-1.5 px-3">Edit</button>'
+      + '</div></div>';
+  }).join('') : '<div class="card p-6 text-center text-sm text-slate-500 md:col-span-2">No matching enquiries found.</div>';
+}
+
+function openEnquiryModal(id) {
+  var e = id ? DB.enquiries.find(function (x) { return x.id === id; }) : { customerId: DB.customers[0].id, partName: '', drawingNo: '', qty: 50, dueDate: '', status: 'New', notes: '' };
+  var opts = DB.customers.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === e.customerId ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+  openModal(id ? 'Edit Enquiry ' + id : 'New Customer Enquiry',
+    '<div class="space-y-3">'
+    + '<div><label class="text-xs font-semibold">Customer</label><select id="mEnqCust" class="input mt-1">' + opts + '</select></div>'
+    + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">'
+    + '<div><label class="text-xs font-semibold">Part Name *</label><input id="mEnqPart" value="' + esc(e.partName) + '" class="input mt-1"></div>'
+    + '<div><label class="text-xs font-semibold">Drawing No.</label><input id="mEnqDwg" value="' + esc(e.drawingNo) + '" class="input mt-1"></div>'
+    + '<div><label class="text-xs font-semibold">Qty</label><input id="mEnqQty" type="number" min="1" value="' + e.qty + '" class="input mt-1"></div>'
+    + '<div><label class="text-xs font-semibold">Due Date</label><input id="mEnqDue" type="date" value="' + esc(e.dueDate) + '" class="input mt-1"></div></div>'
+    + '<div><label class="text-xs font-semibold">Status</label><select id="mEnqStatus" class="input mt-1">'
+    + ['New', 'Quoted', 'Won', 'Lost'].map(function (s) { return '<option' + (s === e.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>'
+    + '<div><label class="text-xs font-semibold">Notes</label><textarea id="mEnqNotes" rows="2" class="input mt-1">' + esc(e.notes) + '</textarea></div>'
+    + '<div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn btn-ghost">Cancel</button>'
+    + '<button type="button" onclick="saveEnquiry(\'' + esc(id || '') + '\')" class="btn btn-primary">Save Enquiry</button></div></div>'
+  );
+}
+function saveEnquiry(id) {
+  var part = document.getElementById('mEnqPart').value.trim();
+  if (!part) { toast('Enter part name'); return; }
+  var obj = {
+    id: id || ('ENQ-' + String(DB.enquiries.length + 1).padStart(3, '0')),
+    date: id ? (DB.enquiries.find(function (x) { return x.id === id; }).date) : new Date().toISOString().slice(0, 10),
+    customerId: document.getElementById('mEnqCust').value,
+    partName: part,
+    drawingNo: document.getElementById('mEnqDwg').value.trim(),
+    qty: Math.max(1, Number(document.getElementById('mEnqQty').value) || 1),
+    dueDate: document.getElementById('mEnqDue').value,
+    status: document.getElementById('mEnqStatus').value,
+    notes: document.getElementById('mEnqNotes').value.trim()
+  };
+  if (id) DB.enquiries = DB.enquiries.map(function (x) { return x.id === id ? obj : x; });
+  else DB.enquiries.unshift(obj);
+  saveDB(); closeModal(); renderEnquiries(); toast('Enquiry saved');
+}
+function enquiryToQuote(id) {
+  var e = DB.enquiries.find(function (x) { return x.id === id; });
+  if (!e) return;
+  switchTab('quotations');
+  document.getElementById('qCustomer').value = e.customerId;
+  document.getElementById('qPartName').value = e.partName;
+  document.getElementById('qDrawingNo').value = e.drawingNo || '';
+  document.getElementById('qQty').value = e.qty;
+  calcQuoteLive();
+  toast('Loaded ' + e.id + ' into calculator');
+}
+function openQuickQuote() { switchTab('quotations'); }
+
+/* ================= 3. QUOTATION CALCULATOR ================= */
+function populateQuoteDropdowns() {
+  var cSel = document.getElementById('qCustomer');
+  var curC = cSel.value;
+  cSel.innerHTML = DB.customers.map(function (c) {
+    return '<option value="' + esc(c.id) + '">' + esc(c.name) + ' (State ' + esc(c.stateCode) + ')</option>';
+  }).join('');
+  if (curC && DB.customers.some(function (c) { return c.id === curC; })) cSel.value = curC;
+
+  var mSel = document.getElementById('qMaterial');
+  var curM = mSel.value;
+  mSel.innerHTML = DB.materials.map(function (m) {
+    return '<option value="' + esc(m.id) + '">' + esc(m.name) + ' (₹' + m.rateKg + '/kg)</option>';
+  }).join('');
+  if (curM && DB.materials.some(function (m) { return m.id === curM; })) mSel.value = curM;
+
+  if (!quoteOps.length) {
+    quoteOps = [
+      { op: 'CNC Turning (LMW/Ace)', setupMin: 45, cycleMin: 8, rateHr: 650, labourHr: 120 },
+      { op: 'VMC 3-Axis (BFW/AMS)', setupMin: 60, cycleMin: 14, rateHr: 950, labourHr: 150 }
+    ];
+  }
+  if (!quoteOutside.length) {
+    quoteOutside = [{ name: 'Blackodising / Plating', basis: 'piece', rate: 35 }];
+  }
+  renderQuoteOpRows();
+  renderOutsideRows();
+}
+
+function onMaterialSelect() {
+  var m = DB.materials.find(function (x) { return x.id === document.getElementById('qMaterial').value; });
+  if (m) {
+    document.getElementById('qMatRate').value = m.rateKg;
+    document.getElementById('qDensity').value = m.density;
+    document.getElementById('qScrapRate').value = m.scrapRateKg;
+  }
+  calcQuoteLive();
+}
+function toggleShapeInputs() {
+  var sh = document.getElementById('qShape').value;
+  document.getElementById('shapeRoundRow').classList.toggle('hidden', sh !== 'round');
+  document.getElementById('shapeBlockRow').classList.toggle('hidden', sh !== 'block');
+  document.getElementById('shapeDirectRow').classList.toggle('hidden', sh !== 'direct');
+}
+
+function renderQuoteOpRows() {
+  document.getElementById('qOpsContainer').innerHTML = quoteOps.map(function (op, i) {
+    return '<div class="grid grid-cols-12 gap-1.5 items-end bg-slate-50 p-2 rounded-xl">'
+      + '<div class="col-span-12 sm:col-span-4"><label class="text-[10.5px] text-slate-500">Operation</label><input class="input text-xs py-1.5" value="' + esc(op.op) + '" oninput="quoteOps[' + i + '].op=this.value"></div>'
+      + '<div class="col-span-3 sm:col-span-2"><label class="text-[10.5px] text-slate-500">Setup (m)</label><input type="number" class="input text-xs py-1.5 num" value="' + op.setupMin + '" oninput="quoteOps[' + i + '].setupMin=Number(this.value)||0;calcQuoteLive()"></div>'
+      + '<div class="col-span-3 sm:col-span-2"><label class="text-[10.5px] text-slate-500">Cycle (m)</label><input type="number" step="0.5" class="input text-xs py-1.5 num" value="' + op.cycleMin + '" oninput="quoteOps[' + i + '].cycleMin=Number(this.value)||0;calcQuoteLive()"></div>'
+      + '<div class="col-span-3 sm:col-span-2"><label class="text-[10.5px] text-slate-500">M/c ₹/hr</label><input type="number" class="input text-xs py-1.5 num" value="' + op.rateHr + '" oninput="quoteOps[' + i + '].rateHr=Number(this.value)||0;calcQuoteLive()"></div>'
+      + '<div class="col-span-2 sm:col-span-1"><label class="text-[10.5px] text-slate-500">Lab/h</label><input type="number" class="input text-xs py-1.5 num" value="' + op.labourHr + '" oninput="quoteOps[' + i + '].labourHr=Number(this.value)||0;calcQuoteLive()"></div>'
+      + '<div class="col-span-1 flex justify-end"><button type="button" onclick="quoteOps.splice(' + i + ',1);renderQuoteOpRows();calcQuoteLive()" class="text-red-500 hover:bg-red-50 rounded-lg p-1.5 text-xs font-bold">✕</button></div></div>';
+  }).join('');
+}
+function addQuoteOpRow() {
+  var m = DB.machines[0] || { name: 'VMC Operation', rateHr: 900, labourHr: 150 };
+  quoteOps.push({ op: m.name, setupMin: 30, cycleMin: 10, rateHr: m.rateHr, labourHr: m.labourHr });
+  renderQuoteOpRows(); calcQuoteLive();
+}
+function renderOutsideRows() {
+  document.getElementById('qOutsideContainer').innerHTML = quoteOutside.map(function (o, i) {
+    return '<div class="grid grid-cols-12 gap-1.5 items-end bg-slate-50 p-2 rounded-xl">'
+      + '<div class="col-span-6 sm:col-span-5"><label class="text-[10.5px] text-slate-500">Outside Process</label><input class="input text-xs py-1.5" value="' + esc(o.name) + '" oninput="quoteOutside[' + i + '].name=this.value"></div>'
+      + '<div class="col-span-3 sm:col-span-3"><label class="text-[10.5px] text-slate-500">Basis</label><select class="input text-xs py-1.5" onchange="quoteOutside[' + i + '].basis=this.value;calcQuoteLive()"><option value="piece"' + (o.basis === 'piece' ? ' selected' : '') + '>Per Pc</option><option value="batch"' + (o.basis === 'batch' ? ' selected' : '') + '>Per Batch</option></select></div>'
+      + '<div class="col-span-2 sm:col-span-3"><label class="text-[10.5px] text-slate-500">Rate (₹)</label><input type="number" class="input text-xs py-1.5 num" value="' + o.rate + '" oninput="quoteOutside[' + i + '].rate=Number(this.value)||0;calcQuoteLive()"></div>'
+      + '<div class="col-span-1 flex justify-end"><button type="button" onclick="quoteOutside.splice(' + i + ',1);renderOutsideRows();calcQuoteLive()" class="text-red-500 hover:bg-red-50 rounded-lg p-1.5 text-xs font-bold">✕</button></div></div>';
+  }).join('');
+}
+function addOutsideRow() {
+  quoteOutside.push({ name: 'Heat Treatment', basis: 'piece', rate: 25 });
+  renderOutsideRows(); calcQuoteLive();
+}
+
+function readQuoteInputs() {
+  var cust = getCust(document.getElementById('qCustomer').value);
+  return {
+    customerId: cust.id,
+    buyerState: cust.stateCode || '27',
+    sellerState: DB.settings.stateCode || '27',
+    partName: document.getElementById('qPartName').value.trim() || 'Machined Component',
+    drawingNo: document.getElementById('qDrawingNo').value.trim(),
+    qty: document.getElementById('qQty').value,
+    gstRate: document.getElementById('qGstRate').value,
+    shape: document.getElementById('qShape').value,
+    matOwner: document.getElementById('qMatOwner').value,
+    dia: document.getElementById('qDia').value,
+    lenR: document.getElementById('qLenR').value,
+    kerf: document.getElementById('qKerf').value,
+    lenB: document.getElementById('qLenB').value,
+    widB: document.getElementById('qWidB').value,
+    thkB: document.getElementById('qThkB').value,
+    directKg: document.getElementById('qDirectKg').value,
+    directFinKg: document.getElementById('qDirectFinKg').value,
+    matRate: document.getElementById('qMatRate').value,
+    density: document.getElementById('qDensity').value,
+    scrapPct: document.getElementById('qScrapPct').value,
+    scrapRate: document.getElementById('qScrapRate').value,
+    extraLabour: document.getElementById('qExtraLabour').value,
+    toolingTotal: document.getElementById('qToolingTotal').value,
+    packingTotal: document.getElementById('qPackingTotal').value,
+    rejPct: document.getElementById('qRejPct').value,
+    overheadPct: document.getElementById('qOverheadPct').value,
+    marginPct: document.getElementById('qMarginPct').value,
+    ops: quoteOps,
+    outside: quoteOutside
+  };
+}
+
+function calcQuoteLive() {
+  var inp = readQuoteInputs();
+  var r = calcQuoteCost(inp);
+  var row = function (l, v, cls) { return '<div class="flex justify-between py-0.5 ' + (cls || '') + '"><span>' + l + '</span><span>' + v + '</span></div>'; };
+  document.getElementById('qBreakdown').innerHTML =
+    row('Gross Wt / Finished Wt', r.weight.grossKg + ' / ' + r.weight.finishedKg + ' kg', 'text-xs text-slate-500')
+    + '<div class="border-t border-slate-200 my-1.5"></div>'
+    + row('Raw Material (net scrap)', fmtINR(r.matNetPc))
+    + row('Machining (Cycle)', fmtINR(r.machPc))
+    + row('Setup Amortised', fmtINR(r.setupPc))
+    + row('Extra Labour / Pack / Tool', fmtINR(r.extraLabourPc + r.toolingPc + r.packingPc))
+    + row('Outside Process', fmtINR(r.outsidePc))
+    + row('Rejection & Overhead', fmtINR(r.rejCostPc + r.overheadPc))
+    + '<div class="border-t border-slate-200 my-1.5"></div>'
+    + row('Total Cost / pc', fmtINR(r.totalCostPc), 'font-semibold text-slate-800')
+    + row('Profit / pc (' + r.effectiveMarginPct + '% margin)', fmtINR(r.profitPc), 'text-emerald-700 font-semibold')
+    + '<div class="bg-[#0f4c81] text-white rounded-xl p-3 mt-2">'
+    + '<div class="flex justify-between text-xs text-blue-100"><span>Unit Quote Price (ex-GST)</span><span class="font-bold text-white text-base">' + fmtINR(r.sellingPricePc) + '</span></div>'
+    + '<div class="flex justify-between text-xs text-blue-100 mt-1"><span>Batch Taxable (' + r.qty + ' pcs)</span><span>' + fmtINR(r.taxableTotal) + '</span></div>'
+    + (r.isIntra
+        ? '<div class="flex justify-between text-xs text-blue-100"><span>CGST + SGST (' + r.gstPct + '%)</span><span>' + fmtINR(r.gstAmt) + '</span></div>'
+        : '<div class="flex justify-between text-xs text-blue-100"><span>IGST (' + r.gstPct + '%)</span><span>' + fmtINR(r.gstAmt) + '</span></div>')
+    + '<div class="flex justify-between text-sm font-bold border-t border-white/20 pt-1.5 mt-1.5"><span>Grand Total</span><span>' + fmtINR(r.grandTotal) + '</span></div>'
+    + '</div>'
+    + '<div class="text-[11px] text-center text-emerald-700 font-semibold pt-1">Estimated Batch Profit: ' + fmtINR(r.profitTotal) + '</div>';
+  return { inp: inp, r: r };
+}
+
+function resetQuoteForm() {
+  document.getElementById('qPartName').value = '';
+  document.getElementById('qDrawingNo').value = '';
+  document.getElementById('qQty').value = 50;
+  calcQuoteLive();
+}
+
+function saveQuotation() {
+  var out = calcQuoteLive();
+  var mat = DB.materials.find(function (m) { return m.id === document.getElementById('qMaterial').value; });
+  var nextNo = 'QT-2026-' + String(DB.quotations.length + 1).padStart(3, '0');
+  var qObj = {
+    id: nextNo,
+    date: new Date().toISOString().slice(0, 10),
+    customerId: out.inp.customerId,
+    partName: out.inp.partName,
+    drawingNo: out.inp.drawingNo,
+    qty: out.r.qty,
+    matName: mat ? mat.name : 'Custom',
+    matOwner: out.inp.matOwner,
+    costPc: out.r.totalCostPc,
+    pricePc: out.r.sellingPricePc,
+    taxableTotal: out.r.taxableTotal,
+    gstPct: out.r.gstPct,
+    grandTotal: out.r.grandTotal,
+    estCostTotal: out.r.totalCostBatch,
+    estProfit: out.r.profitTotal,
+    status: 'Sent'
+  };
+  DB.quotations.unshift(qObj);
+  saveDB(); renderSavedQuotes(); toast('Saved Quotation ' + nextNo);
+}
+
+function renderSavedQuotes() {
+  document.getElementById('savedQuotesList').innerHTML = '<table class="w-full text-left text-xs min-w-[640px]"><thead><tr class="text-slate-500 border-b border-slate-200">'
+    + '<th class="py-2 pr-3">Quote ID</th><th class="py-2 pr-3">Customer / Part</th><th class="py-2 pr-3 text-right">Qty</th><th class="py-2 pr-3 text-right">Rate/pc</th><th class="py-2 pr-3 text-right">Grand Total</th><th class="py-2 pr-3 text-right">Est. Profit</th><th class="py-2 text-right">Action</th></tr></thead><tbody>'
+    + DB.quotations.map(function (q) {
+        return '<tr class="border-b border-slate-100"><td class="py-2.5 pr-3 font-semibold text-[#0f4c81]">' + esc(q.id) + '<div class="text-[10.5px] text-slate-400 font-normal">' + esc(q.date) + '</div></td>'
+          + '<td class="py-2.5 pr-3"><div class="font-medium">' + esc(q.partName) + '</div><div class="text-[11px] text-slate-400">' + esc(getCust(q.customerId).name) + ' · ' + esc(q.drawingNo || '-') + '</div></td>'
+          + '<td class="py-2.5 pr-3 text-right num">' + q.qty + '</td>'
+          + '<td class="py-2.5 pr-3 text-right num">' + fmtINR(q.pricePc) + '</td>'
+          + '<td class="py-2.5 pr-3 text-right font-semibold num">' + fmtINR(q.grandTotal) + '</td>'
+          + '<td class="py-2.5 pr-3 text-right text-emerald-700 font-semibold num">' + fmtINRS(q.estProfit) + '</td>'
+          + '<td class="py-2.5 text-right whitespace-nowrap"><button type="button" onclick="quoteToJob(\'' + esc(q.id) + '\')" class="btn btn-primary text-[11px] py-1 px-2.5">→ Job Card</button></td></tr>';
+      }).join('')
+    + '</tbody></table>';
+}
+
+function previewCurrentQuote() {
+  var out = calcQuoteLive();
+  var cust = getCust(out.inp.customerId);
+  var s = DB.settings;
+  openModal('Quotation Preview',
+    '<div class="space-y-4 text-xs">'
+    + '<div class="flex justify-between border-b border-slate-200 pb-3"><div><div class="text-base font-bold text-[#0f4c81]">' + esc(s.bizName) + '</div><div>' + esc(s.address) + '</div><div>GSTIN: ' + esc(s.gstin) + ' | Ph: ' + esc(s.phone) + '</div></div><div class="text-right"><div class="font-bold text-sm">QUOTATION</div><div>Date: ' + new Date().toISOString().slice(0, 10) + '</div><div>Valid: 15 Days</div></div></div>'
+    + '<div class="bg-slate-50 p-3 rounded-lg"><div class="font-bold">To: ' + esc(cust.name) + '</div><div>' + esc(cust.address || '') + '</div><div>GSTIN: ' + esc(cust.gstin || 'N/A') + ' | State Code: ' + esc(cust.stateCode) + '</div></div>'
+    + '<table class="w-full text-left border-collapse"><thead><tr class="bg-slate-100"><th class="p-2 border">Part Description</th><th class="p-2 border text-right">Qty</th><th class="p-2 border text-right">Unit Rate (₹)</th><th class="p-2 border text-right">Taxable (₹)</th></tr></thead>'
+    + '<tbody><tr><td class="p-2 border"><b>' + esc(out.inp.partName) + '</b><br>Drawing: ' + esc(out.inp.drawingNo || '-') + ' | Mode: ' + esc(out.inp.matOwner) + '</td><td class="p-2 border text-right num">' + out.r.qty + '</td><td class="p-2 border text-right num">' + fmtINR(out.r.sellingPricePc) + '</td><td class="p-2 border text-right num">' + fmtINR(out.r.taxableTotal) + '</td></tr></tbody></table>'
+    + '<div class="flex justify-end"><div class="w-64 space-y-1 num">'
+    + '<div class="flex justify-between"><span>Taxable Value:</span><span>' + fmtINR(out.r.taxableTotal) + '</span></div>'
+    + (out.r.isIntra
+        ? '<div class="flex justify-between"><span>CGST (' + (out.r.gstPct / 2) + '%):</span><span>' + fmtINR(out.r.cgst) + '</span></div><div class="flex justify-between"><span>SGST (' + (out.r.gstPct / 2) + '%):</span><span>' + fmtINR(out.r.sgst) + '</span></div>'
+        : '<div class="flex justify-between"><span>IGST (' + out.r.gstPct + '%):</span><span>' + fmtINR(out.r.igst) + '</span></div>')
+    + '<div class="flex justify-between font-bold text-sm border-t pt-1"><span>Grand Total:</span><span>' + fmtINR(out.r.grandTotal) + '</span></div></div></div>'
+    + '<div class="text-[11px] text-slate-500 border-t pt-2">Terms: ' + esc(cust.terms || 'Net 30') + '. Delivery ex-works Pune.</div>'
+    + '<div class="flex justify-end gap-2 print-only-hide pt-2"><button type="button" onclick="window.print()" class="btn btn-primary">Print / Save as PDF</button></div></div>', true
+  );
+}
+
+function quoteToJob(qid) {
+  var q = DB.quotations.find(function (x) { return x.id === qid; });
+  if (!q) return;
+  var jid = 'JC-2026-' + String(DB.jobs.length + 1).padStart(3, '0');
+  DB.jobs.unshift({
+    id: jid, quoteId: q.id, customerId: q.customerId, partName: q.partName, drawingNo: q.drawingNo,
+    machine: DB.machines[0].name, operator: 'Unassigned', targetQty: q.qty, goodQty: 0, reworkQty: 0, rejectedQty: 0,
+    dueDate: '', status: 'Pending', quotedTotal: q.taxableTotal, estCostTotal: q.estCostTotal,
+    actMatCost: 0, actMachCost: 0, actLabourCost: 0, actOutsideCost: 0, actReworkCost: 0, notes: 'Created from ' + q.id
+  });
+  q.status = 'Converted';
+  saveDB(); switchTab('jobs'); toast('Created Job Card ' + jid);
+}
+
+/* ================= 4. JOB CARDS ================= */
+function renderJobs() {
+  document.getElementById('jobsList').innerHTML = DB.jobs.map(function (j) {
+    var v = calcJobVariance(j);
+    var pct = j.targetQty > 0 ? Math.min(100, Math.round((j.goodQty / j.targetQty) * 100)) : 0;
+    var badge = j.status === 'Completed' ? 'b-green' : j.status === 'In Progress' ? 'b-amber' : j.status === 'QC Hold' ? 'b-purple' : 'b-slate';
+    return '<div class="card p-4 space-y-3">'
+      + '<div class="flex flex-wrap items-start justify-between gap-2">'
+      + '<div><div class="text-xs font-semibold text-[#0f4c81]">' + esc(j.id) + (j.quoteId ? ' · from ' + esc(j.quoteId) : '') + '</div>'
+      + '<div class="font-bold text-base text-slate-900">' + esc(j.partName) + '</div>'
+      + '<div class="text-xs text-slate-500">' + esc(getCust(j.customerId).name) + ' · Dwg: ' + esc(j.drawingNo || '-') + ' · Machine: <b>' + esc(j.machine) + '</b> · Op: ' + esc(j.operator) + '</div></div>'
+      + '<span class="badge ' + badge + '">' + esc(j.status) + '</span></div>'
+      + '<div><div class="flex justify-between text-xs mb-1"><span class="text-slate-600">Good: <b class="num">' + j.goodQty + '/' + j.targetQty + '</b> · Rework: <b class="text-amber-700 num">' + j.reworkQty + '</b> · Rejected: <b class="text-red-700 num">' + j.rejectedQty + '</b></span><span class="font-semibold num">' + pct + '%</span></div>'
+      + '<div class="h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full bg-[#0f4c81]" style="width:' + pct + '%"></div></div></div>'
+      + '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl num">'
+      + '<div><div class="text-slate-400">Est. Cost</div><div class="font-semibold">' + fmtINRS(v.estCost) + '</div></div>'
+      + '<div><div class="text-slate-400">Actual Cost</div><div class="font-semibold ' + (v.overBudget ? 'text-red-700' : 'text-slate-900') + '">' + fmtINRS(v.actCost) + '</div></div>'
+      + '<div><div class="text-slate-400">Act. Profit</div><div class="font-semibold ' + (v.actProfit >= 0 ? 'text-emerald-700' : 'text-red-700') + '">' + fmtINRS(v.actProfit) + '</div></div>'
+      + '<div><div class="text-slate-400">Act. Margin</div><div class="font-semibold">' + v.actMarginPct + '%</div></div></div>'
+      + '<div class="flex flex-wrap gap-2">'
+      + '<button type="button" onclick="openJobModal(\'' + esc(j.id) + '\')" class="btn btn-primary text-xs py-1.5 px-3">Update Production & Cost</button>'
+      + '<button type="button" onclick="jobToInvoice(\'' + esc(j.id) + '\')" class="btn btn-ghost text-xs py-1.5 px-3">→ Create GST Invoice</button>'
+      + '</div></div>';
+  }).join('');
+}
+
+function openJobModal(id) {
+  var j = id ? DB.jobs.find(function (x) { return x.id === id; }) : {
+    customerId: DB.customers[0].id, partName: '', drawingNo: '', machine: DB.machines[0].name, operator: '',
+    targetQty: 50, goodQty: 0, reworkQty: 0, rejectedQty: 0, dueDate: '', status: 'Pending',
+    quotedTotal: 0, estCostTotal: 0, actMatCost: 0, actMachCost: 0, actLabourCost: 0, actOutsideCost: 0, actReworkCost: 0, notes: ''
+  };
+  var cOpts = DB.customers.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === j.customerId ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('');
+  openModal(id ? 'Update Job Card ' + id : 'New Job Card',
+    '<div class="space-y-3 text-xs">'
+    + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">'
+    + '<div><label class="font-semibold">Customer</label><select id="mJobCust" class="input mt-1">' + cOpts + '</select></div>'
+    + '<div><label class="font-semibold">Part Name *</label><input id="mJobPart" value="' + esc(j.partName) + '" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">Machine</label><input id="mJobMac" value="' + esc(j.machine) + '" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">Operator</label><input id="mJobOp" value="' + esc(j.operator) + '" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">Status</label><select id="mJobStatus" class="input mt-1">' + ['Pending', 'In Progress', 'QC Hold', 'Completed'].map(function (s) { return '<option' + (s === j.status ? ' selected' : '') + '>' + s + '</option>'; }).join('') + '</select></div>'
+    + '<div><label class="font-semibold">Due Date</label><input id="mJobDue" type="date" value="' + esc(j.dueDate) + '" class="input mt-1"></div></div>'
+    + '<div class="grid grid-cols-4 gap-2 pt-2 border-t"><div><label class="font-semibold">Target</label><input id="mJobTgt" type="number" value="' + j.targetQty + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold text-emerald-700">Good Qty</label><input id="mJobGood" type="number" value="' + j.goodQty + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold text-amber-700">Rework</label><input id="mJobRw" type="number" value="' + j.reworkQty + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold text-red-700">Rejected</label><input id="mJobRej" type="number" value="' + j.rejectedQty + '" class="input mt-1 num"></div></div>'
+    + '<div class="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-2 border-t">'
+    + '<div><label class="font-semibold">Quoted Taxable (₹)</label><input id="mJobQtd" type="number" value="' + j.quotedTotal + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Est. Cost (₹)</label><input id="mJobEst" type="number" value="' + j.estCostTotal + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Act. Material (₹)</label><input id="mJobAM" type="number" value="' + j.actMatCost + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Act. Machining (₹)</label><input id="mJobAMc" type="number" value="' + j.actMachCost + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Act. Labour (₹)</label><input id="mJobAL" type="number" value="' + j.actLabourCost + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Act. Outside (₹)</label><input id="mJobAO" type="number" value="' + j.actOutsideCost + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold text-red-700">Rework / Rej Loss (₹)</label><input id="mJobAR" type="number" value="' + j.actReworkCost + '" class="input mt-1 num"></div></div>'
+    + '<div><label class="font-semibold">Notes</label><textarea id="mJobNotes" rows="2" class="input mt-1">' + esc(j.notes) + '</textarea></div>'
+    + '<div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn btn-ghost">Cancel</button>'
+    + '<button type="button" onclick="saveJob(\'' + esc(id || '') + '\')" class="btn btn-primary">Save Job Card</button></div></div>'
+  );
+}
+function saveJob(id) {
+  var part = document.getElementById('mJobPart').value.trim();
+  if (!part) { toast('Enter part name'); return; }
+  var prev = id ? DB.jobs.find(function (x) { return x.id === id; }) : {};
+  var obj = {
+    id: id || ('JC-2026-' + String(DB.jobs.length + 1).padStart(3, '0')),
+    quoteId: prev.quoteId || '',
+    customerId: document.getElementById('mJobCust').value,
+    partName: part,
+    drawingNo: prev.drawingNo || '',
+    machine: document.getElementById('mJobMac').value.trim(),
+    operator: document.getElementById('mJobOp').value.trim(),
+    status: document.getElementById('mJobStatus').value,
+    dueDate: document.getElementById('mJobDue').value,
+    targetQty: Math.max(1, Number(document.getElementById('mJobTgt').value) || 1),
+    goodQty: Math.max(0, Number(document.getElementById('mJobGood').value) || 0),
+    reworkQty: Math.max(0, Number(document.getElementById('mJobRw').value) || 0),
+    rejectedQty: Math.max(0, Number(document.getElementById('mJobRej').value) || 0),
+    quotedTotal: Math.max(0, Number(document.getElementById('mJobQtd').value) || 0),
+    estCostTotal: Math.max(0, Number(document.getElementById('mJobEst').value) || 0),
+    actMatCost: Math.max(0, Number(document.getElementById('mJobAM').value) || 0),
+    actMachCost: Math.max(0, Number(document.getElementById('mJobAMc').value) || 0),
+    actLabourCost: Math.max(0, Number(document.getElementById('mJobAL').value) || 0),
+    actOutsideCost: Math.max(0, Number(document.getElementById('mJobAO').value) || 0),
+    actReworkCost: Math.max(0, Number(document.getElementById('mJobAR').value) || 0),
+    notes: document.getElementById('mJobNotes').value.trim()
+  };
+  if (id) DB.jobs = DB.jobs.map(function (x) { return x.id === id ? obj : x; });
+  else DB.jobs.unshift(obj);
+  saveDB(); closeModal(); renderJobs(); toast('Job Card saved');
+}
+
+/* ================= 5. JOB COSTING ================= */
+function renderCosting() {
+  var estSum = 0, actSum = 0, revSum = 0, rwSum = 0;
+  DB.jobs.forEach(function (j) {
+    var v = calcJobVariance(j);
+    estSum += v.estCost; actSum += v.actCost; revSum += v.revenue; rwSum += (Number(j.actReworkCost) || 0);
+  });
+  var actProf = revSum - actSum;
+  document.getElementById('costingSummary').innerHTML = [
+    ['Total Estimated Cost', fmtINRS(estSum), 'text-slate-900'],
+    ['Total Actual Cost', fmtINRS(actSum), actSum > estSum ? 'text-red-700' : 'text-[#0f4c81]'],
+    ['Actual Net Profit', fmtINRS(actProf), actProf >= 0 ? 'text-emerald-700' : 'text-red-700'],
+    ['Rejection / Rework Loss', fmtINRS(rwSum), 'text-amber-700']
+  ].map(function (k) {
+    return '<div class="card p-3.5"><div class="text-[11px] font-semibold text-slate-500 uppercase">' + k[0] + '</div><div class="text-xl font-bold mt-1 num ' + k[2] + '">' + k[1] + '</div></div>';
+  }).join('');
+
+  document.getElementById('costingTable').innerHTML = '<table class="w-full text-left text-xs min-w-[700px]"><thead><tr class="text-slate-500 border-b border-slate-200">'
+    + '<th class="py-2 pr-3">Job ID & Part</th><th class="py-2 pr-3 text-right">Quoted (₹)</th><th class="py-2 pr-3 text-right">Est. Cost</th><th class="py-2 pr-3 text-right">Act. Cost</th><th class="py-2 pr-3 text-right">Cost Var.</th><th class="py-2 pr-3 text-right">Act. Profit</th><th class="py-2 text-right">Margin</th></tr></thead><tbody>'
+    + DB.jobs.map(function (j) {
+        var v = calcJobVariance(j);
+        return '<tr class="border-b border-slate-100"><td class="py-2.5 pr-3"><b>' + esc(j.id) + '</b><div class="text-[11px] text-slate-500">' + esc(j.partName) + '</div></td>'
+          + '<td class="py-2.5 pr-3 text-right num">' + fmtINRS(v.revenue) + '</td>'
+          + '<td class="py-2.5 pr-3 text-right num">' + fmtINRS(v.estCost) + '</td>'
+          + '<td class="py-2.5 pr-3 text-right font-semibold num">' + fmtINRS(v.actCost) + '</td>'
+          + '<td class="py-2.5 pr-3 text-right font-semibold num ' + (v.overBudget ? 'text-red-700' : 'text-emerald-700') + '">' + (v.costVariance > 0 ? '+' : '') + fmtINRS(v.costVariance) + '</td>'
+          + '<td class="py-2.5 pr-3 text-right font-bold num ' + (v.actProfit >= 0 ? 'text-emerald-700' : 'text-red-700') + '">' + fmtINRS(v.actProfit) + '</td>'
+          + '<td class="py-2.5 text-right"><span class="badge ' + (v.actMarginPct >= 15 ? 'b-green' : 'b-amber') + '">' + v.actMarginPct + '%</span></td></tr>';
+      }).join('')
+    + '</tbody></table>';
+}
+
+/* ================= 6. GST INVOICES ================= */
+function renderInvoices() {
+  var total = 0, paid = 0, taxTotal = 0;
+  DB.invoices.forEach(function (i) { total += i.grandTotal; paid += i.paid; taxTotal += (i.cgst + i.sgst + i.igst); });
+  var bal = Math.max(0, total - paid);
+  document.getElementById('invSummary').innerHTML = [
+    ['Total Billed', fmtINRS(total), 'text-slate-900'],
+    ['Total Collected', fmtINRS(paid), 'text-emerald-700'],
+    ['Pending Balance', fmtINRS(bal), bal > 0 ? 'text-amber-700' : 'text-emerald-700'],
+    ['Total GST Output', fmtINRS(taxTotal), 'text-[#0f4c81]']
+  ].map(function (k) {
+    return '<div class="card p-3.5"><div class="text-[11px] font-semibold text-slate-500 uppercase">' + k[0] + '</div><div class="text-xl font-bold mt-1 num ' + k[2] + '">' + k[1] + '</div></div>';
+  }).join('');
+
+  document.getElementById('invList').innerHTML = '<table class="w-full text-left text-xs min-w-[700px]"><thead><tr class="text-slate-500 border-b border-slate-200">'
+    + '<th class="py-2 pr-3">Invoice</th><th class="py-2 pr-3">Customer</th><th class="py-2 pr-3 text-right">Taxable</th><th class="py-2 pr-3 text-right">GST</th><th class="py-2 pr-3 text-right">Total</th><th class="py-2 pr-3 text-right">Balance</th><th class="py-2 text-right">Actions</th></tr></thead><tbody>'
+    + DB.invoices.map(function (i) {
+        var b = round2(Math.max(0, i.grandTotal - i.paid));
+        var st = b <= 0.01 ? 'b-green' : i.paid > 0 ? 'b-amber' : 'b-red';
+        var stLbl = b <= 0.01 ? 'Paid' : i.paid > 0 ? 'Partial' : 'Unpaid';
+        return '<tr class="border-b border-slate-100"><td class="py-2.5 pr-3"><b>' + esc(i.id) + '</b><div class="text-[10.5px] text-slate-400">' + esc(i.date) + '</div></td>'
+          + '<td class="py-2.5 pr-3"><div class="font-medium">' + esc(getCust(i.customerId).name) + '</div><div class="text-[10.5px] text-slate-400">' + esc(i.desc) + '</div></td>'
+          + '<td class="py-2.5 pr-3 text-right num">' + fmtINR(i.taxable) + '</td>'
+          + '<td class="py-2.5 pr-3 text-right num">' + fmtINR(i.cgst + i.sgst + i.igst) + '<div class="text-[10px] text-slate-400">' + (i.igst > 0 ? 'IGST' : 'CGST+SGST') + '</div></td>'
+          + '<td class="py-2.5 pr-3 text-right font-semibold num">' + fmtINR(i.grandTotal) + '</td>'
+          + '<td class="py-2.5 pr-3 text-right num"><span class="badge ' + st + '">' + stLbl + ' ' + (b > 0.01 ? fmtINRS(b) : '') + '</span></td>'
+          + '<td class="py-2.5 text-right whitespace-nowrap space-x-1">'
+          + (b > 0.01 ? '<button type="button" onclick="openPayModal(\'' + esc(i.id) + '\')" class="btn btn-primary text-[11px] py-1 px-2">Pay</button>' : '')
+          + '<button type="button" onclick="printInvoice(\'' + esc(i.id) + '\')" class="btn btn-ghost text-[11px] py-1 px-2">PDF</button></td></tr>';
+      }).join('')
+    + '</tbody></table>';
+}
+
+function openInvoiceModal(prefill) {
+  var p = prefill || { customerId: DB.customers[0].id, jobId: '', desc: '', hsn: '8466', qty: 10, rate: 500, gstPct: 18 };
+  var cOpts = DB.customers.map(function (c) { return '<option value="' + esc(c.id) + '"' + (c.id === p.customerId ? ' selected' : '') + '>' + esc(c.name) + ' (State ' + esc(c.stateCode) + ')</option>'; }).join('');
+  openModal('Create GST Tax Invoice',
+    '<div class="space-y-3 text-xs">'
+    + '<div><label class="font-semibold">Customer</label><select id="mInvCust" class="input mt-1">' + cOpts + '</select></div>'
+    + '<div><label class="font-semibold">Item / Job Description *</label><input id="mInvDesc" value="' + esc(p.desc) + '" class="input mt-1"></div>'
+    + '<div class="grid grid-cols-2 sm:grid-cols-4 gap-2">'
+    + '<div><label class="font-semibold">HSN / SAC</label><input id="mInvHsn" value="' + esc(p.hsn) + '" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">Qty</label><input id="mInvQty" type="number" min="1" value="' + p.qty + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Rate (₹)</label><input id="mInvRate" type="number" step="0.01" value="' + p.rate + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">GST %</label><select id="mInvGst" class="input mt-1"><option value="18">18%</option><option value="12">12%</option><option value="5">5%</option><option value="0">0%</option></select></div></div>'
+    + '<div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn btn-ghost">Cancel</button>'
+    + '<button type="button" onclick="saveInvoice(\'' + esc(p.jobId || '') + '\')" class="btn btn-primary">Issue Invoice</button></div></div>'
+  );
+}
+function jobToInvoice(jid) {
+  var j = DB.jobs.find(function (x) { return x.id === jid; });
+  if (!j) return;
+  var qty = j.goodQty > 0 ? j.goodQty : j.targetQty;
+  var rate = j.targetQty > 0 ? round2(j.quotedTotal / j.targetQty) : 0;
+  switchTab('invoices');
+  openInvoiceModal({ customerId: j.customerId, jobId: j.id, desc: j.partName + (j.drawingNo ? ' (' + j.drawingNo + ')' : ''), hsn: '8466', qty: qty, rate: rate, gstPct: 18 });
+}
+function saveInvoice(jobId) {
+  var desc = document.getElementById('mInvDesc').value.trim();
+  if (!desc) { toast('Enter description'); return; }
+  var cid = document.getElementById('mInvCust').value;
+  var cust = getCust(cid);
+  var qty = Math.max(1, Number(document.getElementById('mInvQty').value) || 1);
+  var rate = Math.max(0, Number(document.getElementById('mInvRate').value) || 0);
+  var gstPct = Number(document.getElementById('mInvGst').value) || 0;
+  var calc = calcGstBreakdown(qty * rate, gstPct, DB.settings.stateCode, cust.stateCode);
+  var invId = 'INV-2026-' + String(DB.invoices.length + 1).padStart(3, '0');
+  var today = new Date();
+  var due = new Date(today.getTime() + 30 * 86400000);
+  DB.invoices.unshift({
+    id: invId, date: today.toISOString().slice(0, 10), dueDate: due.toISOString().slice(0, 10),
+    customerId: cid, jobId: jobId || '', desc: desc, hsn: document.getElementById('mInvHsn').value.trim() || '8466',
+    qty: qty, rate: rate, taxable: calc.taxable, gstPct: gstPct,
+    cgst: calc.cgst, sgst: calc.sgst, igst: calc.igst, grandTotal: calc.grandTotal, paid: 0, payments: []
+  });
+  saveDB(); closeModal(); renderInvoices(); toast('Issued Invoice ' + invId);
+}
+
+function openPayModal(invId) {
+  var inv = DB.invoices.find(function (x) { return x.id === invId; });
+  if (!inv) return;
+  var bal = round2(Math.max(0, inv.grandTotal - inv.paid));
+  openModal('Record Payment — ' + inv.id,
+    '<div class="space-y-3 text-xs">'
+    + '<div class="bg-slate-50 p-3 rounded-lg flex justify-between"><span>Balance Due</span><b class="num text-sm">' + fmtINR(bal) + '</b></div>'
+    + '<div class="grid grid-cols-2 gap-2"><div><label class="font-semibold">Amount (₹)</label><input id="mPayAmt" type="number" step="0.01" value="' + bal + '" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Method</label><select id="mPayMethod" class="input mt-1"><option>UPI</option><option>NEFT / RTGS</option><option>Cash</option><option>Cheque</option></select></div></div>'
+    + '<div><label class="font-semibold">UTR / Ref No.</label><input id="mPayRef" placeholder="e.g. UTR1234567890" class="input mt-1"></div>'
+    + '<div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn btn-ghost">Cancel</button>'
+    + '<button type="button" onclick="savePayment(\'' + esc(inv.id) + '\')" class="btn btn-primary">Record Receipt</button></div></div>'
+  );
+}
+function savePayment(invId) {
+  var inv = DB.invoices.find(function (x) { return x.id === invId; });
+  if (!inv) return;
+  var amt = Math.max(0, Number(document.getElementById('mPayAmt').value) || 0);
+  if (amt <= 0) { toast('Enter valid amount'); return; }
+  inv.payments = inv.payments || [];
+  inv.payments.push({ date: new Date().toISOString().slice(0, 10), amount: amt, method: document.getElementById('mPayMethod').value, ref: document.getElementById('mPayRef').value.trim() });
+  inv.paid = round2(Math.min(inv.grandTotal, (Number(inv.paid) || 0) + amt));
+  saveDB(); closeModal(); renderInvoices(); toast('Payment recorded');
+}
+
+function printInvoice(invId) {
+  var i = DB.invoices.find(function (x) { return x.id === invId; });
+  if (!i) return;
+  var cust = getCust(i.customerId), s = DB.settings;
+  openModal('Tax Invoice ' + i.id,
+    '<div class="space-y-4 text-xs">'
+    + '<div class="flex justify-between border-b border-slate-300 pb-3"><div><div class="text-base font-bold text-[#0f4c81]">' + esc(s.bizName) + '</div><div>' + esc(s.address) + '</div><div>GSTIN: <b>' + esc(s.gstin) + '</b> | State Code: ' + esc(s.stateCode) + '</div><div>Ph: ' + esc(s.phone) + ' | ' + esc(s.email) + '</div></div>'
+    + '<div class="text-right"><div class="text-base font-bold">TAX INVOICE</div><div>No: <b>' + esc(i.id) + '</b></div><div>Date: ' + esc(i.date) + '</div><div>Due: ' + esc(i.dueDate) + '</div></div></div>'
+    + '<div class="bg-slate-50 p-3 rounded-lg"><div><b>Bill To:</b> ' + esc(cust.name) + '</div><div>' + esc(cust.address || '') + '</div><div>GSTIN: <b>' + esc(cust.gstin || 'Unregistered') + '</b> | Place of Supply State: ' + esc(cust.stateCode) + '</div></div>'
+    + '<table class="w-full text-left border-collapse"><thead><tr class="bg-slate-100"><th class="p-2 border">Description</th><th class="p-2 border">HSN</th><th class="p-2 border text-right">Qty</th><th class="p-2 border text-right">Rate</th><th class="p-2 border text-right">Taxable</th></tr></thead>'
+    + '<tbody><tr><td class="p-2 border">' + esc(i.desc) + '</td><td class="p-2 border">' + esc(i.hsn) + '</td><td class="p-2 border text-right num">' + i.qty + '</td><td class="p-2 border text-right num">' + fmtINR(i.rate) + '</td><td class="p-2 border text-right num">' + fmtINR(i.taxable) + '</td></tr></tbody></table>'
+    + '<div class="flex justify-between gap-4 flex-wrap"><div class="text-[11px] text-slate-600 max-w-xs"><div><b>Bank:</b> ' + esc(s.bank) + '</div><div><b>UPI:</b> ' + esc(s.upi) + '</div></div>'
+    + '<div class="w-60 space-y-1 num"><div class="flex justify-between"><span>Taxable Value:</span><span>' + fmtINR(i.taxable) + '</span></div>'
+    + (i.igst > 0
+        ? '<div class="flex justify-between"><span>IGST (' + i.gstPct + '%):</span><span>' + fmtINR(i.igst) + '</span></div>'
+        : '<div class="flex justify-between"><span>CGST (' + (i.gstPct / 2) + '%):</span><span>' + fmtINR(i.cgst) + '</span></div><div class="flex justify-between"><span>SGST (' + (i.gstPct / 2) + '%):</span><span>' + fmtINR(i.sgst) + '</span></div>')
+    + '<div class="flex justify-between font-bold text-sm border-t pt-1"><span>Grand Total:</span><span>' + fmtINR(i.grandTotal) + '</span></div>'
+    + '<div class="flex justify-between text-emerald-700"><span>Paid:</span><span>' + fmtINR(i.paid) + '</span></div>'
+    + '<div class="flex justify-between font-semibold"><span>Balance:</span><span>' + fmtINR(Math.max(0, i.grandTotal - i.paid)) + '</span></div></div></div>'
+    + '<div class="flex justify-end gap-2 print-only-hide pt-2"><button type="button" onclick="window.print()" class="btn btn-primary">Print / Save PDF</button></div></div>', true
+  );
+}
+
+/* ================= 7. CUSTOMERS ================= */
+function renderCustomers() {
+  document.getElementById('custList').innerHTML = DB.customers.map(function (c) {
+    return '<div class="card p-4 space-y-1 text-xs">'
+      + '<div class="flex justify-between items-start"><div class="font-bold text-sm text-slate-900">' + esc(c.name) + '</div><span class="badge b-blue">State ' + esc(c.stateCode) + '</span></div>'
+      + '<div class="text-slate-600">Contact: ' + esc(c.contact || '-') + ' · Ph: ' + esc(c.phone || '-') + '</div>'
+      + '<div class="text-slate-500">GSTIN: ' + esc(c.gstin || 'N/A') + ' · Terms: ' + esc(c.terms || 'Net 30') + '</div>'
+      + '<div class="text-slate-400">' + esc(c.address || '') + '</div></div>';
+  }).join('');
+}
+function openCustomerModal() {
+  openModal('Add Customer',
+    '<div class="space-y-3 text-xs">'
+    + '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">'
+    + '<div><label class="font-semibold">Business Name *</label><input id="mCusName" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">Contact Person</label><input id="mCusCon" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">Phone</label><input id="mCusPh" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">Email</label><input id="mCusEm" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">GSTIN</label><input id="mCusGst" class="input mt-1"></div>'
+    + '<div><label class="font-semibold">State Code (27=MH, 29=KA)</label><input id="mCusSt" maxlength="2" value="27" class="input mt-1"></div></div>'
+    + '<div><label class="font-semibold">Billing Address</label><input id="mCusAddr" class="input mt-1"></div>'
+    + '<div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn btn-ghost">Cancel</button>'
+    + '<button type="button" onclick="saveCustomer()" class="btn btn-primary">Save Customer</button></div></div>'
+  );
+}
+function saveCustomer() {
+  var name = document.getElementById('mCusName').value.trim();
+  if (!name) { toast('Enter business name'); return; }
+  DB.customers.push({
+    id: 'CUS-' + (DB.customers.length + 1), name: name, contact: document.getElementById('mCusCon').value.trim(),
+    phone: document.getElementById('mCusPh').value.trim(), email: document.getElementById('mCusEm').value.trim(),
+    gstin: document.getElementById('mCusGst').value.trim(), stateCode: document.getElementById('mCusSt').value.trim() || '27',
+    address: document.getElementById('mCusAddr').value.trim(), terms: 'Net 30'
+  });
+  saveDB(); closeModal(); renderCustomers(); toast('Customer added');
+}
+
+/* ================= 8. MATERIALS ================= */
+function renderMaterials() {
+  document.getElementById('matTable').innerHTML = '<table class="w-full text-left text-xs min-w-[480px]"><thead><tr class="text-slate-500 border-b border-slate-200">'
+    + '<th class="py-2 pr-3">Material Grade</th><th class="py-2 pr-3 text-right">Density (g/cm³)</th><th class="py-2 pr-3 text-right">Rate (₹/kg)</th><th class="py-2 pr-3 text-right">Scrap (₹/kg)</th><th class="py-2 text-right">HSN</th></tr></thead><tbody>'
+    + DB.materials.map(function (m) {
+        return '<tr class="border-b border-slate-100"><td class="py-2 pr-3 font-medium">' + esc(m.name) + '</td><td class="py-2 pr-3 text-right num">' + m.density + '</td><td class="py-2 pr-3 text-right num">₹' + m.rateKg + '</td><td class="py-2 pr-3 text-right num">₹' + m.scrapRateKg + '</td><td class="py-2 text-right">' + esc(m.hsn) + '</td></tr>';
+      }).join('')
+    + '</tbody></table>';
+  document.getElementById('machineRatesList').innerHTML = DB.machines.map(function (m, idx) {
+    return '<div class="border border-slate-200 rounded-xl p-2.5 text-xs space-y-1"><div class="font-semibold text-slate-800">' + esc(m.name) + '</div>'
+      + '<div class="flex gap-2"><div><label class="text-[10px] text-slate-400">M/c ₹/hr</label><input type="number" class="input py-1 text-xs num" value="' + m.rateHr + '" onchange="DB.machines[' + idx + '].rateHr=Number(this.value)||0;saveDB();toast(\'Rate updated\')"></div>'
+      + '<div><label class="text-[10px] text-slate-400">Lab ₹/hr</label><input type="number" class="input py-1 text-xs num" value="' + m.labourHr + '" onchange="DB.machines[' + idx + '].labourHr=Number(this.value)||0;saveDB();toast(\'Rate updated\')"></div></div></div>';
+  }).join('');
+}
+function openMaterialModal() {
+  openModal('Add Raw Material',
+    '<div class="space-y-3 text-xs">'
+    + '<div><label class="font-semibold">Material Grade *</label><input id="mMatName" placeholder="e.g. EN19 Alloy Steel" class="input mt-1"></div>'
+    + '<div class="grid grid-cols-2 gap-2">'
+    + '<div><label class="font-semibold">Density (g/cm³)</label><input id="mMatDen" type="number" step="0.01" value="7.85" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Rate (₹/kg)</label><input id="mMatRate" type="number" value="130" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">Scrap Credit (₹/kg)</label><input id="mMatSc" type="number" value="28" class="input mt-1 num"></div>'
+    + '<div><label class="font-semibold">HSN</label><input id="mMatHsn" value="7228" class="input mt-1"></div></div>'
+    + '<div class="flex justify-end gap-2 pt-2"><button type="button" onclick="closeModal()" class="btn btn-ghost">Cancel</button>'
+    + '<button type="button" onclick="saveMaterial()" class="btn btn-primary">Save</button></div></div>'
+  );
+}
+function saveMaterial() {
+  var name = document.getElementById('mMatName').value.trim();
+  if (!name) { toast('Enter material name'); return; }
+  DB.materials.push({ id: 'MAT-' + (DB.materials.length + 1), name: name, density: Number(document.getElementById('mMatDen').value) || 7.85, rateKg: Number(document.getElementById('mMatRate').value) || 0, scrapRateKg: Number(document.getElementById('mMatSc').value) || 0, hsn: document.getElementById('mMatHsn').value.trim() });
+  saveDB(); closeModal(); renderMaterials(); toast('Material added');
+}
+
+/* ================= 9. REPORTS & BACKUP ================= */
+function renderReports() {
+  var cgst = 0, sgst = 0, igst = 0, taxable = 0;
+  DB.invoices.forEach(function (i) { taxable += i.taxable; cgst += i.cgst; sgst += i.sgst; igst += i.igst; });
+  document.getElementById('gstReportBox').innerHTML = '<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs num">'
+    + '<div class="bg-slate-50 p-3 rounded-xl"><div class="text-slate-500">Taxable Sales</div><div class="font-bold text-base">' + fmtINR(taxable) + '</div></div>'
+    + '<div class="bg-slate-50 p-3 rounded-xl"><div class="text-slate-500">CGST</div><div class="font-bold text-base">' + fmtINR(cgst) + '</div></div>'
+    + '<div class="bg-slate-50 p-3 rounded-xl"><div class="text-slate-500">SGST</div><div class="font-bold text-base">' + fmtINR(sgst) + '</div></div>'
+    + '<div class="bg-slate-50 p-3 rounded-xl"><div class="text-slate-500">IGST</div><div class="font-bold text-base">' + fmtINR(igst) + '</div></div></div>';
+
+  document.getElementById('rejReportBox').innerHTML = '<table class="w-full text-left text-xs min-w-[460px]"><thead><tr class="text-slate-500 border-b"><th class="py-2">Job</th><th class="py-2 text-right">Good</th><th class="py-2 text-right">Rework</th><th class="py-2 text-right">Rejected</th><th class="py-2 text-right">Rej %</th><th class="py-2 text-right">Loss (₹)</th></tr></thead><tbody>'
+    + DB.jobs.map(function (j) {
+        var v = calcJobVariance(j);
+        return '<tr class="border-b border-slate-100"><td class="py-2">' + esc(j.id) + ' — ' + esc(j.partName) + '</td><td class="py-2 text-right num">' + j.goodQty + '</td><td class="py-2 text-right num text-amber-700">' + j.reworkQty + '</td><td class="py-2 text-right num text-red-700">' + j.rejectedQty + '</td><td class="py-2 text-right num">' + v.rejRatePct + '%</td><td class="py-2 text-right num">' + fmtINRS(j.actReworkCost) + '</td></tr>';
+      }).join('')
+    + '</tbody></table>';
+}
+
+function csvCell(v) {
+  var s = String(v == null ? '' : v);
+  if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+  return s;
+}
+function exportCsv(kind) {
+  var rows = [];
+  if (kind === 'quotes') {
+    rows.push(['Quote ID', 'Date', 'Customer', 'Part', 'Qty', 'Cost/Pc', 'Rate/Pc', 'Taxable', 'GST %', 'Grand Total', 'Est Profit']);
+    DB.quotations.forEach(function (q) { rows.push([q.id, q.date, getCust(q.customerId).name, q.partName, q.qty, q.costPc, q.pricePc, q.taxableTotal, q.gstPct, q.grandTotal, q.estProfit]); });
+  } else if (kind === 'jobs') {
+    rows.push(['Job ID', 'Customer', 'Part', 'Status', 'Good', 'Rework', 'Rejected', 'Quoted', 'Est Cost', 'Act Cost', 'Act Profit', 'Margin %']);
+    DB.jobs.forEach(function (j) { var v = calcJobVariance(j); rows.push([j.id, getCust(j.customerId).name, j.partName, j.status, j.goodQty, j.reworkQty, j.rejectedQty, v.revenue, v.estCost, v.actCost, v.actProfit, v.actMarginPct]); });
+  } else if (kind === 'invoices') {
+    rows.push(['Invoice ID', 'Date', 'Customer', 'Taxable', 'CGST', 'SGST', 'IGST', 'Grand Total', 'Paid', 'Balance']);
+    DB.invoices.forEach(function (i) { rows.push([i.id, i.date, getCust(i.customerId).name, i.taxable, i.cgst, i.sgst, i.igst, i.grandTotal, i.paid, round2(i.grandTotal - i.paid)]); });
+  } else {
+    rows.push(['ID', 'Name', 'Contact', 'Phone', 'Email', 'GSTIN', 'State Code', 'Address']);
+    DB.customers.forEach(function (c) { rows.push([c.id, c.name, c.contact, c.phone, c.email, c.gstin, c.stateCode, c.address]); });
+  }
+  var csv = '\uFEFF' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n');
+  var blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'machincost_' + kind + '_' + new Date().toISOString().slice(0, 10) + '.csv';
+  a.click();
+  toast('Exported ' + kind + ' CSV');
+}
+function downloadBackup() {
+  var blob = new Blob([JSON.stringify(DB, null, 2)], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'machincost_backup_' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  toast('Backup downloaded');
+}
+function restoreBackup(ev) {
+  var f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  var reader = new FileReader();
+  reader.onload = function () {
+    try {
+      var parsed = JSON.parse(reader.result);
+      if (!parsed.customers || !parsed.jobs || !parsed.settings) throw new Error('Invalid backup structure');
+      DB = parsed; saveDB(); renderDashboard(); toast('Backup restored successfully');
+    } catch (e) { toast('Restore failed: ' + e.message); }
+  };
+  reader.readAsText(f);
+}
+
+/* ================= 10. SETTINGS ================= */
+function renderSettings() {
+  var s = DB.settings;
+  document.getElementById('setBizName').value = s.bizName || '';
+  document.getElementById('setGstin').value = s.gstin || '';
+  document.getElementById('setStateCode').value = s.stateCode || '27';
+  document.getElementById('setPhone').value = s.phone || '';
+  document.getElementById('setEmail').value = s.email || '';
+  document.getElementById('setUpi').value = s.upi || '';
+  document.getElementById('setAddress').value = s.address || '';
+  document.getElementById('setBank').value = s.bank || '';
+}
+function saveSettings() {
+  DB.settings = {
+    bizName: document.getElementById('setBizName').value.trim() || 'My Machine Shop',
+    gstin: document.getElementById('setGstin').value.trim(),
+    stateCode: document.getElementById('setStateCode').value.trim() || '27',
+    phone: document.getElementById('setPhone').value.trim(),
+    email: document.getElementById('setEmail').value.trim(),
+    upi: document.getElementById('setUpi').value.trim(),
+    address: document.getElementById('setAddress').value.trim(),
+    bank: document.getElementById('setBank').value.trim()
+  };
+  saveDB();
+  document.getElementById('headerShopName').textContent = DB.settings.bizName;
+  toast('Shop settings saved');
+}
+function confirmResetDemo() {
+  openModal('Confirm Demo Data Reset',
+    '<p class="text-sm text-slate-600 mb-4">This will replace current browser data with the default Pune sample machine shop dataset.</p>'
+    + '<div class="flex justify-end gap-2"><button type="button" onclick="closeModal()" class="btn btn-ghost">Cancel</button>'
+    + '<button type="button" onclick="DB=defaultData();saveDB();closeModal();renderDashboard();toast(\'Demo data restored\')" class="btn btn-danger">Reset Now</button></div>'
+  );
+}
+
+/* ================= INIT ================= */
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('[data-tab]').forEach(function (btn) {
+    btn.addEventListener('click', function () { switchTab(btn.getAttribute('data-tab')); });
+  });
+  applyMotionPref();
+  populateQuoteDropdowns();
+  renderDashboard();
+});
+
+/* ================= MOTION & KEYBOARD (v1.1: A1, K1-K3) ================= */
+function getMotionEnabled() {
+  try { return localStorage.getItem('u-motion') !== 'off'; } catch (e) { return true; }
+}
+function applyMotionPref() {
+  var on = getMotionEnabled();
+  document.documentElement.classList.toggle('u-no-motion', !on);
+  var cb = document.getElementById('toggleMotion');
+  var lb = document.getElementById('toggleMotionLabel');
+  if (cb) cb.checked = on;
+  if (lb) lb.textContent = on ? 'On' : 'Off';
+}
+function setMotionEnabled(on) {
+  try { localStorage.setItem('u-motion', on ? 'on' : 'off'); } catch (e) {}
+  applyMotionPref();
+  toast('Animations ' + (on ? 'enabled' : 'disabled'));
+}
+var TAB_KEYS = ['dashboard', 'enquiries', 'quotations', 'jobs', 'costing', 'invoices', 'customers', 'materials', 'reports'];
+document.addEventListener('keydown', function (e) {
+  var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+  var typing = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+  if (e.key === 'Escape') {
+    var modal = document.getElementById('modalBg');
+    if (modal && modal.classList.contains('open')) {
+      closeModal();
+    }
+    return;
+  }
+  if (typing) return;
+  if (e.altKey && e.key >= '1' && e.key <= '9') {
+    var idx = Number(e.key) - 1;
+    if (TAB_KEYS[idx]) {
+      e.preventDefault();
+      switchTab(TAB_KEYS[idx]);
+    }
+    return;
+  }
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.key === 'n' || e.key === 'N')) {
+    e.preventDefault();
+    if (typeof openQuickQuote === 'function') openQuickQuote();
+  }
+});
+
+</script>
+</body>
+</html>
