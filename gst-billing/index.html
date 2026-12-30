@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>iCodeAI GST Billing Suite — Self-Hosted Invoicing on Google Sheets</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <nav class="site-nav">
+    <div class="nav-inner">
+      <a class="brand" href="../">iCodeAI <span>Solutions</span></a>
+      <div class="nav-links">
+        <a href="../#apps">All Apps</a>
+        <a href="#modules">Modules</a>
+        <a href="#pricing">Pricing</a>
+        <a href="mailto:solutions.icodeai@gmail.com?subject=Enquiry%3A%20iCodeAI%20GST%20Billing%20Suite">Contact</a>
+      </div>
+    </div>
+  </nav>
+
+  <main>
+    <header class="grid hero">
+      <div class="span-8">
+        <p class="eyebrow"><a href="../">← Back to App Hub</a> · GST Billing Suite</p>
+        <h1>GST billing that runs in your own Google account, with no monthly subscription.</h1>
+        <p class="deck">Replaces fragile Excel invoice sheets with a multi-user Google Apps Script web app, integer-paise GST math, financial-year auto-numbering, and automated daily Google Drive backups. Built for Indian small businesses, engineering units, and traders.</p>
+        <div class="cta-row">
+          <a class="cta-primary" href="#pricing">Order Now via UPI (₹0 Fee)</a>
+          <a class="cta-link" href="mailto:solutions.icodeai@gmail.com?subject=Enquiry%3A%20iCodeAI%20GST%20Billing%20Suite">Request a Live Demo</a>
+        </div>
+      </div>
+      <div class="span-4 hero-stat">
+        <div class="hero-num"><span>₹0</span>/mo</div>
+        <p class="hero-sub">No SaaS renewals. Your customer data, invoices, and backups remain strictly inside your own Google Drive.</p>
+      </div>
+    </header>
+
+    <section id="modules" class="sec-s band">
+      <h2>Built and verified inside the core 6-file suite</h2>
+      <p class="measure">Every capability below ships inside the production modules (<span class="mono">Core.gs</span>, <span class="mono">Billing.gs</span>, <span class="mono">Gst.gs</span>, <span class="mono">Index.html</span>, <span class="mono">Styles.html</span>, and <span class="mono">JavaScript.html</span>).</p>
+      <div class="grid" style="margin-top:26px;">
+        <div class="span-4 feat-item">
+          <h3>Integer-paise GST engine</h3>
+          <p>All calculations execute in whole paise to avoid floating-point rounding bugs. Supports tax-inclusive and tax-exclusive rates, line discounts, additional charges, optional round-off, and Indian amount-in-words (Crore, Lakh, Thousand, Paise).</p>
+        </div>
+        <div class="span-4 feat-item">
+          <h3>Auto CGST/SGST vs IGST</h3>
+          <p>Compares your business supply state code against each customer's GST state code automatically and generates rate-wise tax summaries ready for your accountant.</p>
+        </div>
+        <div class="span-4 feat-item">
+          <h3>FY numbering &amp; audit trail</h3>
+          <p>April–March financial-year numbering (<span class="mono">PREFIX-FY-NNNN</span>) protected by script locks and idempotent request IDs so double-clicks never duplicate invoices. Cancelled numbers remain reserved, and paid invoices cannot be cancelled.</p>
+        </div>
+        <div class="span-4 feat-item">
+          <h3>Role-based staff login</h3>
+          <p>Includes four roles (<span class="mono">business_admin</span>, <span class="mono">manager</span>, <span class="mono">billing_staff</span>, <span class="mono">viewer</span>), salted SHA-256 iterated password hashing, forced first-login password change, 5-attempt lockout protection, and 2-hour idle session expiry.</p>
+        </div>
+        <div class="span-4 feat-item">
+          <h3>Customer &amp; HSN/SAC catalog</h3>
+          <p>Stores customer GSTIN, billing/shipping addresses, state codes, and payment terms alongside products and services with part numbers, HSN/SAC codes, units (<span class="mono">Nos, Kg, Meter, Set, Hours, Box</span>), and price-change audit logs.</p>
+        </div>
+        <div class="span-4 feat-item">
+          <h3>Automated Drive backups</h3>
+          <p>One-time <span class="mono">setup()</span> creates structured folders for <span class="mono">Database</span>, <span class="mono">Invoice PDFs</span>, <span class="mono">Backups/Daily</span>, <span class="mono">Backups/Monthly</span>, <span class="mono">Backups/Source Code</span>, and <span class="mono">System/Logs</span>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="pricing" class="sec-s">
+      <h2>Simple, one-time pricing</h2>
+      <p class="measure">Pay once via UPI (<span class="upi-inline">satheeshg047@okhdfcbank</span>). Email your UTR reference to <a href="mailto:solutions.icodeai@gmail.com?subject=Payment%20Confirmation%20-%20iCodeAI%20GST%20Suite">solutions.icodeai@gmail.com</a> for delivery within 24 hours.</p>
+      <div class="grid tier-grid">
+        <div class="span-4 tier-col">
+          <h3>Starter Sheet Pack</h3>
+          <div class="tier-price">₹299</div>
+          <div class="tier-note">One-time · Digital download</div>
+          <ul class="tier-list">
+            <li>Ready-to-copy Google Sheets GST invoice template</li>
+            <li>CGST/SGST and IGST calculation formulas</li>
+            <li>Customer &amp; HSN/SAC item reference tabs</li>
+          </ul>
+          <a class="cta-tier" href="upi://pay?pa=satheeshg047@okhdfcbank&amp;pn=iCodeAI%20Solutions&amp;am=299&amp;cu=INR&amp;tn=GST%20Starter%20Pack">Pay ₹299 via UPI</a>
+        </div>
+        <div class="span-4 tier-col featured">
+          <h3>Complete Apps Script Suite</h3>
+          <div class="tier-price">₹1,499</div>
+          <div class="tier-note">One-time · Recommended for SMBs</div>
+          <ul class="tier-list">
+            <li>All 6 production source files</li>
+            <li>Mobile-first web app with 4-role staff login</li>
+            <li>FY auto-numbering, locking &amp; cancellation audit trail</li>
+            <li>Automated Drive folders &amp; daily backup structure</li>
+            <li>Step-by-step setup guide + email support</li>
+          </ul>
+          <a class="cta-primary tier-btn" href="upi://pay?pa=satheeshg047@okhdfcbank&amp;pn=iCodeAI%20Solutions&amp;am=1499&amp;cu=INR&amp;tn=iCodeAI%20GST%20Suite">Pay ₹1,499 via UPI</a>
+        </div>
+        <div class="span-4 tier-col">
+          <h3>Done-For-You Setup</h3>
+          <div class="tier-price">₹2,999</div>
+          <div class="tier-note">One-time · Guided deployment</div>
+          <ul class="tier-list">
+            <li>Everything in Complete Apps Script Suite</li>
+            <li>Assisted deployment inside your Google account</li>
+            <li>Initial GSTIN, state code, prefix &amp; staff setup</li>
+            <li>Custom template scoping (e.g., JRC/COC layouts)</li>
+          </ul>
+          <a class="cta-tier" href="upi://pay?pa=satheeshg047@okhdfcbank&amp;pn=iCodeAI%20Solutions&amp;am=2999&amp;cu=INR&amp;tn=GST%20DoneForYou%20Setup">Pay ₹2,999 via UPI</a>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <span>iCodeAI Solutions · Bengaluru, Karnataka, India</span>
+      <span><a href="../">Back to App Hub</a> · <a href="mailto:solutions.icodeai@gmail.com">solutions.icodeai@gmail.com</a></span>
+    </footer>
+  </main>
+</body>
+</html>
