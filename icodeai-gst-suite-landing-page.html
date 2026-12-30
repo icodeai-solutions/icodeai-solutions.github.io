@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iCodeAI GST Billing Suite — Self-Hosted Invoicing on Google Sheets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --paper: #FFFFFF;
+  --surface: #F4F6FA;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #CBD5E1;
+  --accent: #1A56DB;
+  --accent-text: #1E3A8A;
+  --accent-2: #0F766E;
+  --pad-x: clamp(24px, 10.4vw, 112px);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  padding: 56px var(--pad-x) 84px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+.mono { font-family: 'IBM Plex Mono', monospace; font-size: 13px; }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; }
+.span-12 { grid-column: 1 / -1; }
+.span-8 { grid-column: span 8; }
+.span-7 { grid-column: span 7; }
+.span-6 { grid-column: span 6; }
+.span-5 { grid-column: span 5; }
+.span-4 { grid-column: span 4; }
+.measure { max-width: 68ch; }
+h1 { font-size: clamp(36px, 4.4vw, 54px); line-height: 1.08; font-weight: 800; letter-spacing: -0.025em; margin: 0 0 18px; text-wrap: pretty; }
+h2 { font-size: clamp(24px, 2.6vw, 32px); line-height: 1.18; font-weight: 700; letter-spacing: -0.018em; margin: 0 0 14px; text-wrap: pretty; }
+h3 { font-size: 18px; line-height: 1.3; font-weight: 700; margin: 0 0 8px; }
+p { margin: 0 0 14px; color: var(--ink2); }
+a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+a:hover { color: var(--ink); }
+.sec-s { margin-top: 64px; }
+.rule-top { border-top: 1px solid var(--hair); padding-top: 28px; }
+.hero { padding-bottom: 40px; border-bottom: 2px solid var(--ink); align-items: end; }
+.deck { font-size: 18px; line-height: 1.5; color: var(--ink2); margin: 0 0 22px; max-width: 58ch; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; margin-top: 10px; }
+.cta-primary { display: inline-block; background: var(--accent); color: #FFFFFF; text-decoration: none; font-weight: 700; font-size: 15px; padding: 12px 22px; }
+.cta-primary:hover { background: var(--ink); color: #FFFFFF; }
+.cta-tier { display: inline-block; margin-top: 18px; font-weight: 700; font-size: 14px; color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.cta-tier:hover { color: var(--ink); }
+.cta-link { font-weight: 600; font-size: 15px; color: var(--accent-text); }
+.hero-stat { text-align: right; padding-bottom: 6px; }
+.hero-num { font-size: clamp(56px, 6.2vw, 72px); line-height: 1; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.hero-num span { color: var(--accent); }
+.hero-sub { margin-top: 10px; font-size: 14px; color: var(--mute); max-width: 30ch; margin-left: auto; }
+.band { margin-inline: calc(-1 * var(--pad-x)); padding: 44px var(--pad-x); background: var(--surface); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.feat-item { border-top: 1px solid var(--hair); padding-top: 16px; margin-bottom: 24px; }
+.feat-item p { font-size: 15px; margin-bottom: 0; }
+.table-wrap { width: 100%; overflow-x: auto; margin-top: 12px; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th { text-align: left; font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; color: var(--mute); padding: 10px 14px 10px 0; border-bottom: 2px solid var(--ink); vertical-align: bottom; }
+td { padding: 14px 14px 14px 0; border-bottom: 1px solid var(--hair); color: var(--ink2); vertical-align: top; }
+td strong { color: var(--ink); }
+.tier-col { border-top: 2px solid var(--ink); padding-top: 18px; }
+.tier-col.featured { border-top: 4px solid var(--accent); padding-top: 16px; }
+.tier-price { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; color: var(--ink); margin: 4px 0 4px; font-variant-numeric: tabular-nums; }
+.tier-note { font-size: 13px; color: var(--mute); margin-bottom: 16px; }
+.tier-list { margin: 0; padding-left: 18px; color: var(--ink2); font-size: 15px; }
+.tier-list li { margin-bottom: 8px; }
+.upi-inline { font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500; color: var(--ink); }
+figure { margin: 0; }
+.fig-title { font-size: 20px; font-weight: 700; line-height: 1.3; color: var(--ink); margin: 0 0 14px; }
+figcaption { font-size: 13px; color: var(--mute); margin-top: 10px; }
+.steps { list-style: none; counter-reset: stp; padding: 0; margin: 0; }
+.steps li { position: relative; padding: 14px 0 14px 44px; border-top: 1px solid var(--hair); color: var(--ink2); }
+.steps li::before { counter-increment: stp; content: counter(stp); position: absolute; left: 0; top: 13px; font-family: 'IBM Plex Mono', monospace; font-size: 14px; font-weight: 500; color: var(--accent-text); }
+.steps strong { color: var(--ink); }
+.pull { font-size: clamp(22px, 2.5vw, 28px); line-height: 1.32; font-weight: 600; color: var(--ink); border-left: 3px solid var(--accent); padding: 4px 0 4px 22px; margin: 0; max-width: 56ch; }
+.upi-box { margin-top: 24px; padding: 18px; border: 1px solid var(--hair); background: var(--surface); }
+.sources { font-size: 14px; color: var(--mute); padding-left: 20px; }
+.sources li { margin-bottom: 6px; }
+footer { margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--hair); font-size: 14px; color: var(--mute); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+@media screen and (max-width: 860px) {
+  .span-8, .span-7, .span-6, .span-5, .span-4 { grid-column: 1 / -1; }
+  .hero-stat { text-align: left; margin-top: 24px; }
+  .hero-sub { margin-left: 0; }
+  .tier-col { margin-bottom: 32px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <p style="margin-bottom:24px;font-size:14px;"><a href="./">← Back to iCodeAI Solutions App Hub</a></p>
+
+  <header class="grid hero">
+    <div class="span-8">
+      <h1>GST billing that runs in your own Google account, with no monthly subscription.</h1>
+      <p class="deck">iCodeAI GST Billing Suite replaces fragile Excel invoice sheets with a multi-user Google Apps Script web app, integer-paise GST math, financial-year auto-numbering, and automated daily Google Drive backups. Built for Indian small businesses, traders, and service providers.</p>
+      <div class="cta-row">
+        <a class="cta-primary" href="#pricing">Order Now via UPI (₹0 Fee)</a>
+        <a class="cta-link" href="mailto:solutions.icodeai@gmail.com?subject=Enquiry%3A%20iCodeAI%20GST%20Billing%20Suite">Request a Live Demo</a>
+      </div>
+    </div>
+    <div class="span-4 hero-stat">
+      <div class="hero-num"><span>₹0</span>/mo</div>
+      <p class="hero-sub">No SaaS renewals. Your customer data, invoices, and backups remain strictly inside your own Google Drive.</p>
+    </div>
+  </header>
+
+  <section class="sec-s">
+    <div class="grid">
+      <div class="span-4">
+        <h2>Why teams move past manual Excel sheets</h2>
+      </div>
+      <div class="span-8 measure">
+        <p>Spreadsheet invoicing breaks down fast once multiple staff generate bills: formulas get overwritten, CGST/SGST gets applied where IGST belongs, invoice numbers duplicate or skip out of order, and rounding drifts by a few paise on every tax slab. In India, small businesses routinely hit HSN/SAC coding errors, GSTR-1 versus GSTR-3B mismatches, and missing audit trails (<a href="https://medium.com/@taj_9854/common-gst-invoicing-errors-freelancers-and-small-businesses-make-and-practical-fixes-29fe468a703d" target="_blank" rel="noopener noreferrer">GST Invoicing Errors Guide</a>).</p>
+        <p>Instead of paying recurring SaaS fees for another cloud database you do not own, iCodeAI deploys a clean 6-file web application directly on top of your own Google Sheets and Drive storage. Pay once, keep the source code, and add staff roles whenever your team grows.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s band">
+    <h2>Built and verified inside the core 6-file suite</h2>
+    <p class="measure">Every capability below ships inside the verified production modules (<span class="mono">Core.gs</span>, <span class="mono">Billing.gs</span>, <span class="mono">Gst.gs</span>, <span class="mono">Index.html</span>, <span class="mono">Styles.html</span>, and <span class="mono">JavaScript.html</span>).</p>
+    <div class="grid" style="margin-top:26px;">
+      <div class="span-4 feat-item">
+        <h3>Integer-paise GST engine</h3>
+        <p>All calculations execute in whole paise to eliminate floating-point rounding bugs. Supports tax-inclusive and tax-exclusive rates, line discounts, additional charges, optional round-off, and Indian amount-in-words (Crore, Lakh, Thousand, Paise).</p>
+      </div>
+      <div class="span-4 feat-item">
+        <h3>Auto CGST/SGST vs IGST</h3>
+        <p>Compares your business supply state code against each customer's GST state code automatically. Generates rate-wise tax summaries ready for your accountant without manual formula editing.</p>
+      </div>
+      <div class="span-4 feat-item">
+        <h3>FY numbering &amp; audit trail</h3>
+        <p>April–March financial-year numbering (<span class="mono">PREFIX-FY-NNNN</span>) protected by script locks and idempotent request IDs so double-clicks never create duplicate invoices. Cancelled numbers remain reserved, and paid invoices cannot be cancelled.</p>
+      </div>
+      <div class="span-4 feat-item">
+        <h3>Role-based staff login</h3>
+        <p>Includes four roles (<span class="mono">business_admin</span>, <span class="mono">manager</span>, <span class="mono">billing_staff</span>, <span class="mono">viewer</span>), salted SHA-256 iterated password hashing, forced first-login password change, 5-attempt lockout protection, and 2-hour idle session expiry.</p>
+      </div>
+      <div class="span-4 feat-item">
+        <h3>Customer &amp; HSN/SAC catalog</h3>
+        <p>Stores customer GSTIN, billing/shipping addresses, state codes, and payment terms alongside products and services with part numbers, HSN/SAC codes, units (<span class="mono">Nos, Kg, Meter, Set, Hours, Box</span>), and price-change audit logs.</p>
+      </div>
+      <div class="span-4 feat-item">
+        <h3>Automated Drive backups</h3>
+        <p>One-time <span class="mono">setup()</span> creates structured folders for <span class="mono">Database</span>, <span class="mono">Invoice PDFs</span>, <span class="mono">Backups/Daily</span>, <span class="mono">Backups/Monthly</span>, <span class="mono">Backups/Source Code</span>, and <span class="mono">System/Logs</span>—tested live with 32 consecutive daily backups.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <figure>
+      <div class="fig-title">One-time ownership saves ₹16,500+ over 3 years compared to ₹500/month billing software</div>
+      <svg viewBox="0 0 700 320" width="100%" role="img" aria-label="3-year total software cost comparison chart in INR">
+        <line x1="210" y1="36" x2="210" y2="256" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="330" y1="36" x2="330" y2="256" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="450" y1="36" x2="450" y2="256" stroke="#CBD5E1" stroke-width="1"/>
+        <line x1="570" y1="36" x2="570" y2="256" stroke="#CBD5E1" stroke-width="1"/>
+        <text x="210" y="278" text-anchor="middle" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="13">₹0</text>
+        <text x="330" y="278" text-anchor="middle" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="13">₹6,000</text>
+        <text x="450" y="278" text-anchor="middle" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="13">₹12,000</text>
+        <text x="570" y="278" text-anchor="middle" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="13">₹18,000</text>
+        <text x="390" y="304" text-anchor="middle" fill="#475569" font-family="Plus Jakarta Sans, sans-serif" font-size="13">Illustrative 3-year cumulative software spend (INR, excluding optional add-ons)</text>
+        <g>
+          <text x="196" y="74" text-anchor="end" fill="#0F172A" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="600">Starter Sheet Pack</text>
+          <rect x="210" y="54" width="6" height="28" fill="#0F766E"/>
+          <text x="226" y="74" fill="#0F172A" font-family="IBM Plex Mono, monospace" font-size="14" font-weight="500">₹299</text>
+        </g>
+        <g>
+          <text x="196" y="132" text-anchor="end" fill="#0F172A" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="700">iCodeAI Web App Suite</text>
+          <rect x="210" y="112" width="30" height="28" fill="#1A56DB"/>
+          <text x="250" y="132" fill="#1E3A8A" font-family="IBM Plex Mono, monospace" font-size="14" font-weight="500">₹1,499</text>
+        </g>
+        <g>
+          <text x="196" y="190" text-anchor="end" fill="#0F172A" font-family="Plus Jakarta Sans, sans-serif" font-size="14" font-weight="600">Done-For-You Setup</text>
+          <rect x="210" y="170" width="60" height="28" fill="#64748B"/>
+          <text x="280" y="190" fill="#0F172A" font-family="IBM Plex Mono, monospace" font-size="14" font-weight="500">₹2,999</text>
+        </g>
+        <g>
+          <text x="196" y="244" text-anchor="end" fill="#334155" font-family="Plus Jakarta Sans, sans-serif" font-size="14">₹500/mo SaaS example</text>
+          <rect x="210" y="224" width="360" height="28" fill="#CBD5E1"/>
+          <text x="580" y="244" fill="#334155" font-family="IBM Plex Mono, monospace" font-size="14">₹18,000</text>
+        </g>
+      </svg>
+      <figcaption>Scale: ₹0–₹18,000 cumulative spend. The ₹500/month example illustrates standard recurring billing software cost over 36 months; iCodeAI tiers are one-time payments running on Google's free tier (subject to standard Google Apps Script quotas).</figcaption>
+    </figure>
+  </section>
+
+  <section id="pricing" class="sec-s rule-top">
+    <h2>Simple, one-time pricing</h2>
+    <p class="measure">Pay once via UPI (<span class="upi-inline">satheeshg047@okhdfcbank</span>) using Google Pay, PhonePe, Paytm, or BHIM. After paying, email your UTR reference to <a href="mailto:solutions.icodeai@gmail.com?subject=Payment%20Confirmation%20-%20iCodeAI%20GST%20Suite">solutions.icodeai@gmail.com</a> for delivery within 24 hours.</p>
+    <div class="grid" style="margin-top:28px;">
+      <div class="span-4 tier-col">
+        <h3>Starter Sheet Pack</h3>
+        <div class="tier-price">₹299</div>
+        <div class="tier-note">One-time · Digital download</div>
+        <ul class="tier-list">
+          <li>Ready-to-copy Google Sheets GST invoice template</li>
+          <li>CGST/SGST and IGST calculation formulas</li>
+          <li>Customer &amp; HSN/SAC item reference tabs</li>
+          <li>Matches typical Indian market pricing for GST template packs</li>
+        </ul>
+        <a class="cta-tier" href="upi://pay?pa=satheeshg047@okhdfcbank&amp;pn=iCodeAI%20Solutions&amp;am=299&amp;cu=INR&amp;tn=GST%20Starter%20Pack">Pay ₹299 via UPI</a>
+      </div>
+      <div class="span-4 tier-col featured">
+        <h3>Complete Apps Script Suite</h3>
+        <div class="tier-price">₹1,499</div>
+        <div class="tier-note">One-time · Recommended for SMBs</div>
+        <ul class="tier-list">
+          <li>All 6 production source files (<span class="mono">Core.gs, Billing.gs, Gst.gs, Index/Styles/JavaScript.html</span>)</li>
+          <li>Mobile-first web app with 4-role staff authentication</li>
+          <li>FY auto-numbering, locking, and cancellation audit trail</li>
+          <li>Automated Drive folders &amp; daily backup structure</li>
+          <li>Step-by-step setup guide + email support</li>
+        </ul>
+        <a class="cta-primary" style="margin-top:18px;" href="upi://pay?pa=satheeshg047@okhdfcbank&amp;pn=iCodeAI%20Solutions&amp;am=1499&amp;cu=INR&amp;tn=iCodeAI%20GST%20Suite">Pay ₹1,499 via UPI</a>
+      </div>
+      <div class="span-4 tier-col">
+        <h3>Done-For-You Setup</h3>
+        <div class="tier-price">₹2,999</div>
+        <div class="tier-note">One-time · Guided deployment</div>
+        <ul class="tier-list">
+          <li>Everything in Complete Apps Script Suite</li>
+          <li>Assisted deployment inside your Google account</li>
+          <li>Initial GSTIN, state code, prefix &amp; staff account setup</li>
+          <li>Custom template integration (e.g., JRC/COC layout scoping)</li>
+        </ul>
+        <a class="cta-tier" href="upi://pay?pa=satheeshg047@okhdfcbank&amp;pn=iCodeAI%20Solutions&amp;am=2999&amp;cu=INR&amp;tn=GST%20DoneForYou%20Setup">Pay ₹2,999 via UPI</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s rule-top">
+    <h2>How delivery, payment, and setup work</h2>
+    <div class="grid">
+      <div class="span-6">
+        <ol class="steps">
+          <li><strong>Pay securely once via UPI.</strong> Send the exact tier amount (₹299, ₹1,499, or ₹2,999) to <span class="upi-inline">satheeshg047@okhdfcbank</span> using any Indian UPI app (Google Pay, PhonePe, Paytm, or BHIM).</li>
+          <li><strong>Email your UTR confirmation.</strong> Send your transaction ID / UTR and selected tier to <a href="mailto:solutions.icodeai@gmail.com?subject=Payment%20Confirmation%20-%20iCodeAI%20GST%20Suite">solutions.icodeai@gmail.com</a>. Orders are verified manually against our bank statement before fulfillment.</li>
+          <li><strong>Receive files within 24 hours.</strong> Get your private Google Drive delivery link, source code, and the Customer Setup Guide sent to your email.</li>
+          <li><strong>Deploy in 15 minutes.</strong> Create an Apps Script project, paste the 6 files, run <span class="mono">setup()</span> once, deploy as a Web App, and change the default <span class="mono">DEMO</span> login password.</li>
+          <li><strong>Enable daily backups.</strong> Add a daily time-driven trigger in Apps Script so your database snapshots cleanly into <span class="mono">Backups/Daily</span>.</li>
+        </ol>
+      </div>
+      <div class="span-6" style="padding-top:14px;">
+        <p class="pull">Your Google account stays the sole owner of your invoices, customer list, and backup files—nothing is locked inside a vendor's server.</p>
+        <div class="upi-box">
+          <p style="font-size:14px;color:#0F172A;margin:0 0 6px;"><strong>Payee:</strong> Satheesh G · <span class="mono">satheeshg047@okhdfcbank</span></p>
+          <p style="font-size:13px;color:#475569;margin:0;">Tap any UPI button above on mobile to launch Google Pay, PhonePe, Paytm, or BHIM directly with ₹0 payment fee.</p>
+        </div>
+        <div class="table-wrap" style="margin-top:28px;">
+          <table>
+            <thead>
+              <tr><th>Attribute</th><th>Details</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Platform</strong></td><td>Google Sheets + Google Apps Script Web App</td></tr>
+              <tr><td><strong>Ongoing License Fee</strong></td><td>₹0/month (runs within standard Google free quotas)</td></tr>
+              <tr><td><strong>Active UPI ID</strong></td><td><span class="mono">satheeshg047@okhdfcbank</span> (₹0 payment fee)</td></tr>
+              <tr><td><strong>Delivery SLA</strong></td><td>Within 24 hours of verified UTR confirmation</td></tr>
+              <tr><td><strong>Support Channel</strong></td><td>Email: <a href="mailto:solutions.icodeai@gmail.com">solutions.icodeai@gmail.com</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec-s rule-top">
+    <h2>Sources</h2>
+    <ol class="sources">
+      <li>Common GST invoicing errors for Indian freelancers and SMBs — <a href="https://medium.com/@taj_9854/common-gst-invoicing-errors-freelancers-and-small-businesses-make-and-practical-fixes-29fe468a703d" target="_blank" rel="noopener noreferrer">Medium practical fixes guide</a>.</li>
+      <li>Market pricing benchmark (₹299 GST template packs) — <a href="https://templatehub.co.in/categories/gst-templates" target="_blank" rel="noopener noreferrer">TemplateHub GST Templates</a> and <a href="https://xplorexcel.com/simple-gst-invoice-template-in-excel/" target="_blank" rel="noopener noreferrer">XploreBooks GST Invoice Templates</a>.</li>
+      <li>Zero-monthly-fee payment options in India — <a href="https://razorpay.com/payment-pages/" target="_blank" rel="noopener noreferrer">Razorpay Payment Pages</a>, <a href="https://thesellerkit.in/razorpay-payment-link-for-whatsapp-sellers/" target="_blank" rel="noopener noreferrer">TheSellerKit UPI &amp; Razorpay guide</a>, and <a href="https://productgrowth.in/resources/guides/payment-gateways-india/" target="_blank" rel="noopener noreferrer">ProductGrowth India payment gateways guide</a>.</li>
+    </ol>
+  </section>
+
+  <footer>
+    <span>iCodeAI Solutions · Bengaluru, Karnataka, India</span>
+    <span>UPI: <span class="mono">satheeshg047@okhdfcbank</span> · Support: <a href="mailto:solutions.icodeai@gmail.com">solutions.icodeai@gmail.com</a></span>
+  </footer>
+</main>
+</body>
+</html>
